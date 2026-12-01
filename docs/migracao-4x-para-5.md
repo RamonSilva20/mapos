@@ -1,6 +1,6 @@
 # Migração do Map-OS 4.x para a v5
 
-Este guia leva uma instalação da série 4 (4.55.x, a última) para a v5. Se você está numa versão mais antiga, atualize antes para a 4.55.x.
+Este guia leva uma instalação da série 4 (4.55.x, a última) para a v5. Se você está numa versão mais antiga, atualize antes para a 4.55.x. Para ir até a v6, siga depois o [guia 5.x → v6](migracao-5x-para-6.md): a v6 remove a API v1 descrita na seção "Quem usa a API" abaixo.
 
 > A v5 ainda não tem release estável. Faça a migração primeiro numa **cópia** do servidor e do banco, confira o resultado e só então repita em produção.
 
@@ -238,7 +238,7 @@ Se você mantém um fork, o caminho mais seguro é reaplicar suas mudanças sobr
 
 ### Quem usa a API (`/api/v1`)
 
-Detalhes completos em [api-autenticacao.md](api-autenticacao.md). **Quem tem app móvel deve rever os pontos abaixo antes de atualizar o servidor:**
+Detalhes completos em [api-autenticacao.md da 5.x](https://github.com/RamonSilva20/mapos/blob/v5.3.2/docs/api-autenticacao.md) (a v6 troca a v1 pela v2; veja o [guia 5.x → v6](migracao-5x-para-6.md)). **Quem tem app móvel deve rever os pontos abaixo antes de atualizar o servidor:**
 
 - **`API_ENABLED=false` desliga a API de verdade:** todas as rotas respondem `404`, inclusive por URL direta de controller. Na 4.x ela continuava acessível pelo roteamento padrão.
 - **Chave:** com `API_JWT_KEY` vazia, com menos de 32 caracteres ou igual ao `.env.example`, a API responde `503` em produção.

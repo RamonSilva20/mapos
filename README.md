@@ -167,10 +167,11 @@ Para listar todos os comandos de terminal disponíveis, basta executar o comando
 
 ### Documentação
 * [Migração da 4.x para a v5](docs/migracao-4x-para-5.md)
+* [Migração da 5.x para a v6](docs/migracao-5x-para-6.md)
 * [Servidor web: o que não pode ser público](docs/servidor-web.md)
 * [Atualização pelo painel](docs/atualizacao.md)
 * [Armazenamento de arquivos (`STORAGE_PATH`)](docs/armazenamento-de-arquivos.md)
-* [Autenticação da API](docs/api-autenticacao.md)
+* [API e autenticação](docs/api.md)
 * [Autenticação em dois fatores](docs/dois-fatores.md)
 * [Cabeçalhos de segurança e CSP](docs/cabecalhos-de-seguranca.md)
 * [Cookies e sessão](docs/cookies-e-sessao.md)

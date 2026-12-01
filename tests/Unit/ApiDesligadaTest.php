@@ -1,9 +1,10 @@
 <?php
 
 /**
- * API desligada (#2879): com API_ENABLED falso nenhum controller de api/
- * responde, nem por URL direta de controller (o roteamento padrão do CI
- * ignora as rotas condicionais de routes.php).
+ * API desligada: com API_ENABLED falso nenhuma rota da API existe (nem a
+ * documentação), e os controllers barram a chamada direta por
+ * index.php/api_v2 e index.php/api_docs, que o roteamento padrão do CI
+ * alcançaria sem as rotas de routes_api.php.
  */
 final class ApiDesligadaTest extends MaposTestCase
 {
@@ -41,51 +42,39 @@ final class ApiDesligadaTest extends MaposTestCase
         }
     }
 
-    public function testRestControllerBarraAntesDeQualquerCoisa(): void
+    /** @return array<string, string> */
+    private function rotas(): array
     {
-        $fonte = (string) file_get_contents(APPPATH . 'libraries/REST_Controller.php');
+        $route = [];
+        include APPPATH . 'config/routes.php';
 
-        $this->assertMatchesRegularExpression(
-            '/function __construct\(.*?parent::__construct\(\);\s*(\/\/[^\n]*\s*)?if \(! apiHabilitada\(\)\) \{\s*show_404\(\);\s*\}\s*\$this->preflight_checks\(\);/s',
-            $fonte
-        );
+        return $route;
     }
 
-    public function testTodoControllerDaApiHerdaDoRestController(): void
+    public function testDesligadaNaoRegistraNenhumaRotaDaApiNemADocumentacao(): void
     {
-        $arquivos = array_merge(
-            glob(APPPATH . 'controllers/api/*/*.php') ?: [],
-            glob(APPPATH . 'controllers/api/*/*/*.php') ?: []
-        );
-        $this->assertNotEmpty($arquivos);
+        $_ENV['API_ENABLED'] = 'false';
+        $rotas = array_keys($this->rotas());
 
-        foreach ($arquivos as $arquivo) {
-            $fonte = (string) file_get_contents($arquivo);
-            $this->assertMatchesRegularExpression(
-                '/^class \w+ extends REST_Controller\b/m',
-                $fonte,
-                basename($arquivo) . ' precisa herdar de REST_Controller para respeitar API_ENABLED'
-            );
-            if (preg_match('/function __construct\([^)]*\)\s*\{\s*(.*?);/s', $fonte, $m)) {
-                $this->assertStringStartsWith('parent::__construct', trim($m[1]), basename($arquivo) . ' deve chamar parent::__construct() primeiro');
-            }
-        }
+        $this->assertSame([], array_values(array_filter($rotas, static fn (string $rota): bool => str_starts_with($rota, 'api'))));
     }
 
-    public function testPainelEAreaDoClienteNaoDependemDasClassesDaApi(): void
+    public function testLigadaRegistraAV2EADocumentacao(): void
     {
-        $achou = [];
-        foreach (['controllers', 'models', 'views', 'helpers'] as $pasta) {
-            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(APPPATH . $pasta, FilesystemIterator::SKIP_DOTS));
-            foreach ($it as $arquivo) {
-                if ($arquivo->getExtension() !== 'php' || str_contains($arquivo->getPathname(), '/controllers/api/')) {
-                    continue;
-                }
-                if (preg_match('/ApiController|UsuariosController|ClientesController|ClientLoginController|REST_Controller/', (string) file_get_contents($arquivo->getPathname()))) {
-                    $achou[] = $arquivo->getPathname();
-                }
-            }
+        $_ENV['API_ENABLED'] = 'true';
+        $rotas = $this->rotas();
+
+        $this->assertSame('api_v2/index', $rotas['api/v2/(.+)'] ?? null);
+        $this->assertSame('api_docs/index', $rotas['api/docs'] ?? null);
+        $this->assertArrayNotHasKey('api/v1/(.+)', $rotas, 'A v1 saiu na v6.');
+    }
+
+    public function testControllersBarramAntesDeQualquerCoisa(): void
+    {
+        foreach (['Api_v2', 'Api_docs'] as $controller) {
+            $fonte = (string) file_get_contents(APPPATH . "controllers/{$controller}.php");
+
+            $this->assertMatchesRegularExpression('/function __construct\(\)\s*\{\s*parent::__construct\(\);\s*if \(! apiHabilitada\(\)\) \{\s*show_404\(\);\s*\}/s', $fonte, $controller);
         }
-        $this->assertSame([], $achou);
     }
 }
