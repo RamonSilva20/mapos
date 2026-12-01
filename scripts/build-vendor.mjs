@@ -45,38 +45,6 @@ const bibliotecas = {
       },
     ],
   },
-  alpinejs: {
-    pacote: 'alpinejs',
-    arquivos: { 'dist/cdn.min.js': 'alpine.min.js' },
-  },
-  'tom-select': {
-    pacote: 'tom-select',
-    arquivos: {
-      'dist/js/tom-select.complete.min.js': 'tom-select.complete.min.js',
-      'dist/css/tom-select.min.css': 'tom-select.min.css',
-    },
-  },
-  flatpickr: {
-    pacote: 'flatpickr',
-    arquivos: {
-      'dist/flatpickr.min.js': 'flatpickr.min.js',
-      'dist/flatpickr.min.css': 'flatpickr.min.css',
-      'dist/l10n/pt.js': 'l10n/pt.js',
-    },
-  },
-  imask: {
-    pacote: 'imask',
-    arquivos: { 'dist/imask.min.js': 'imask.min.js' },
-  },
-  // O build sem ".all" não injeta <style> pelo JS: o CSS vem em arquivo
-  // separado, o que conta para a CSP sem unsafe-inline da RC (#2878).
-  sweetalert2: {
-    pacote: 'sweetalert2',
-    arquivos: {
-      'dist/sweetalert2.min.js': 'sweetalert2.min.js',
-      'dist/sweetalert2.min.css': 'sweetalert2.min.css',
-    },
-  },
   'chart.js': {
     pacote: 'chart.js',
     arquivos: { 'dist/chart.umd.min.js': 'chart.umd.min.js' },

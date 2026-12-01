@@ -12,7 +12,7 @@ Map-OS is an open-source Service Order and Business Management system built in P
 - **Framework:** CodeIgniter 3 (`application/`)
 - **Database:** MySQL / MariaDB (managed via CodeIgniter Query Builder and Migrations in `application/database/migrations/`)
 - **Dependency Manager:** Composer (vendor directory configured at `application/vendor`)
-- **Front-end Build:** Tailwind CSS v4 and the JS libraries (Alpine.js, Tom Select, flatpickr, IMask, SweetAlert2, Chart.js 4, FullCalendar 6) via npm (`package.json`, Node >= 22). Only needed to change views, CSS or JS libraries; installing Map-OS never requires Node.
+- **Front-end Build:** Tailwind CSS v4 and the JS libraries (Chart.js 4, FullCalendar 6) via npm (`package.json`, Node >= 22). Only needed to change views, CSS or JS libraries; installing Map-OS never requires Node.
 
 ## Architecture & Directory Structure
 
