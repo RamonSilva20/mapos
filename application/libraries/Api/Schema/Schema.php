@@ -51,6 +51,9 @@ final class Schema
 
     private ?Schema $base = null;
 
+    /** Schema de origem de um semObrigatorios(), para o PATCH conferir os campos enviados. */
+    private ?Schema $completo = null;
+
     private static bool $conferindoResposta = false;
 
     private function __construct(string $tipo)
@@ -296,8 +299,33 @@ final class Schema
         $copia = clone $this;
         $copia->nome = null;
         $copia->base = null;
+        $copia->completo = $this->completo ?? $this;
         foreach ($copia->propriedades as $campo => $schema) {
             $copia->propriedades[$campo] = (clone $schema)->obrigatorio(false);
+        }
+
+        return $copia;
+    }
+
+    /**
+     * Para o PATCH: os campos enviados voltam a ser obrigatórios como no schema
+     * completo (texto obrigatório não aceita "", número obrigatório não aceita
+     * null). Os não enviados continuam com o valor atual, mesmo vazio.
+     *
+     * @param  list<string>  $enviados
+     */
+    public function comObrigatoriosEnviados(array $enviados): self
+    {
+        if ($this->completo === null) {
+            return $this;
+        }
+
+        $copia = clone $this;
+        foreach ($copia->propriedades as $campo => $schema) {
+            $original = $this->completo->propriedades[$campo] ?? null;
+            if ($original !== null && $original->obrigatorio && in_array($campo, $enviados, true)) {
+                $copia->propriedades[$campo] = (clone $schema)->obrigatorio();
+            }
         }
 
         return $copia;

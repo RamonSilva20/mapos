@@ -107,8 +107,10 @@ final class Contexto
             throw new LogicException('A rota não declara corpo.');
         }
         $enviado = $this->requisicao->corpo();
-        $conhecidos = array_intersect(array_keys($enviado), array_keys($this->rota->corpo->propriedades()));
-        $this->corpo = $this->validar($this->rota->corpo, array_replace($atual, $enviado), $this->rota->multipart);
+        $conhecidos = array_values(array_intersect(array_keys($enviado), array_keys($this->rota->corpo->propriedades())));
+        // O que foi enviado segue as regras da criação (nome vazio, preço nulo
+        // são recusados); o resto vem do registro atual.
+        $this->corpo = $this->validar($this->rota->corpo->comObrigatoriosEnviados($conhecidos), array_replace($atual, $enviado), $this->rota->multipart);
 
         return [$this->corpo, array_values($conhecidos)];
     }
