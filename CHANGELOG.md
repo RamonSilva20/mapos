@@ -6,7 +6,7 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-API reescrita do zero: a v2, em `/api/v2`, com documentação navegável em `/api/docs`. **A API v1 foi removida**: apps e integrações precisam migrar (veja docs/api.md e a seção "Quem usa a API" do guia de migração). Tem migration (`create_api_sessoes`) e uma variável nova opcional no `.env` (`API_SESSION_MAX_LIFETIME`).
+API reescrita do zero: a v2, em `/api/v2`, com documentação navegável em `/api/docs`. **A API v1 foi removida** (quebra de compatibilidade, por isso v6): apps e integrações precisam migrar antes de atualizar o servidor. Siga o [guia 5.x → v6](docs/migracao-5x-para-6.md). Tem migration (`create_api_sessoes`) e uma variável nova opcional no `.env` (`API_SESSION_MAX_LIFETIME`).
 
 ### Added
 - API v2 cobrindo todo o painel e a área do cliente: autenticação, conta e 2FA, painel e busca, clientes, produtos, serviços, termos de garantia, arquivos, OS, vendas, lançamentos, cobranças, relatórios (JSON, PDF e XLSX), usuários, grupos de permissão, emitente, configurações, auditoria, fila de e-mails e sistema.

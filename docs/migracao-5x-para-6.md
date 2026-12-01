@@ -1,0 +1,70 @@
+# Migração do Map-OS 5.x para a v6
+
+Este guia leva uma instalação da série 5 para a v6. Quem ainda está na 4.x segue antes o [guia 4.x → v5](migracao-4x-para-5.md) e depois este.
+
+A v6 não muda a interface nem os dados do painel. A mudança que quebra compatibilidade é na API: **a API v1 (`/api/v1`) foi removida** e substituída pela v2 (`/api/v2`). Quem não usa a API, nem o aplicativo do Map-OS, só precisa rodar a atualização do banco.
+
+> Faça a atualização primeiro numa **cópia** do servidor e do banco, confira o resultado e só então repita em produção.
+
+## 1. Antes de atualizar
+
+- **Aplicativo e integrações:** confirme que o app (ou a sua integração) já usa a API v2. Depois da atualização, as chamadas para `/api/v1` respondem `404`. O aplicativo oficial do Map-OS tem versão para a v2.
+- **Backup** do banco e dos arquivos, como em qualquer atualização ([atualizacao.md](atualizacao.md)).
+
+## 2. Variáveis do `.env`
+
+Compare o seu `.env` com o `application/.env.example` da v6. Todas as variáveis abaixo são opcionais; sem elas, valem os padrões.
+
+| Variável | O que faz | Padrão |
+| --- | --- | --- |
+| `API_TOKEN_EXPIRE_TIME` | Validade do access token, em segundos, de 60 a 3600 (valores maiores valem como 3600). Vale para usuários e clientes, que renovam pelo refresh token. | `900` (15 minutos) |
+| `API_REFRESH_TOKEN_EXPIRE_TIME` | Por quanto tempo uma sessão parada pode ser renovada. | `2592000` (30 dias) |
+| `API_SESSION_MAX_LIFETIME` (nova) | Duração máxima de uma sessão da API, mesmo com renovações. Depois dela, o app pede o login de novo. | `7776000` (90 dias) |
+
+Variáveis que já existiam e **mudaram de comportamento**:
+
+- **`API_ENABLED`:** com `false`, todas as rotas `api/v2` e a documentação em `/api/docs` respondem `404`, inclusive por URL direta de controller.
+- **`API_TOKEN_EXPIRE_TIME`:** um valor da v5 fora das opções de Configurações → API (por exemplo `86400`) continua limitado a 1 hora, e a tela mostra "1 hora".
+
+## 3. Migration
+
+Rode a atualização do banco (Configurações → Atualizar → "Atualizar banco de dados"). A v6 tem uma migration:
+
+| Migration | O que faz |
+| --- | --- |
+| `create_api_sessoes` | Cria as sessões da API (`api_sessoes`), os refresh tokens rotativos (`api_tokens_renovacao`, só o hash) e os captchas do cadastro pela API (`api_captchas`, cada um vale uma tentativa). Apaga a tabela `api_refresh_tokens` e as colunas `token_versao` da v1: **quem estava logado no app entra de novo**. |
+
+Enquanto a migration não roda, a API responde `503` com `codigo: banco_desatualizado`.
+
+## 4. Quem usa a API
+
+A v2 foi reescrita do zero e **não tem compatibilidade com a v1**. A documentação completa de todas as rotas fica na própria instalação, em `/api/docs` (com a API ligada), e o resumo está em [api.md](api.md).
+
+O que muda para quem integra:
+
+- **Endereço:** tudo em `/api/v2`. As rotas da v1 respondem `404`.
+- **Login e renovação:** `POST /auth/login` com `email` e `senha` (antes `password`), `POST /auth/renovar` e `POST /auth/logout`. O access token dura até 1 hora e o refresh token é de uso único: guarde o novo a cada renovação. As sessões ficam listadas em `GET /auth/sessoes`.
+- **2FA:** quem tem o 2FA ativo recebe um `desafio` no login e conclui em `POST /auth/login/dois-fatores` (antes, o campo `totp` no login). O 2FA também pode ser ativado pela API.
+- **Área do cliente:** `POST /cliente/auth/login` (antes `/client/auth`), com refresh token e sessões como os usuários. Também há cadastro com captcha (uma tentativa por captcha), recuperação de senha e abertura de OS. O cliente vê o mesmo que na área do cliente do painel: sem as observações internas da venda, sem o histórico de status nem as anotações da OS, e sem os dados internos do gateway nas cobranças.
+- **Formato:** campos em `snake_case` com nomes próprios da API (`id`, `cliente_id`, `data_inicial`), e não mais as colunas do banco (`idOs`, `clientes_id`, `dataInicial`). Valores em dinheiro vêm como texto com duas casas, e os textos da OS como texto puro.
+- **Envelope:** sucesso em `data`, listagens com `meta` (paginação a partir de 1, `por_pagina` até 100). Não existe mais `{status, message, result}`.
+- **Erros:** RFC 9457 (`application/problem+json`) com um `codigo` estável e, nos `422`, `erros` por campo.
+- **Cobertura:** a v2 cobre todo o painel. Além do que a v1 tinha, há vendas, financeiro, cobranças, relatórios (JSON, PDF e XLSX), termos de garantia, arquivos, usuários, grupos de permissão, emitente, configurações, auditoria, fila de e-mails, backup e atualização do sistema.
+- **Permissões:** lidas do banco a cada chamada, como antes. Todas as rotas exigem a mesma permissão da tela equivalente do painel; `GET /emitente` exige `cEmitente`, `vOs` ou `vVenda`.
+- **Estoque:** igual ao painel. Incluir um produto sem saldo é recusado (`422`); reabrir uma OS ou venda cancelada debita o estoque mesmo que ele fique negativo.
+- **Endereços nas respostas** (`Location`, links de anexos, `servers` do OpenAPI) incluem o `index.php` quando a instalação não tem a regra de rewrite.
+- **Limite de requisições** (`API_RATE_LIMIT`) e **CORS** (`API_CORS_ORIGINS`) continuam no `.env`. Login, renovação, captcha e recuperação de senha têm um limite próprio, mais baixo.
+
+## 5. Rollback
+
+Para voltar à 5.x: rode o `down` da `create_api_sessoes` (recria `api_refresh_tokens` e as colunas `token_versao`, vazias) ou restaure o backup do banco, e volte os arquivos da 5.x. Os logins feitos pela v2 se perdem; quem usa o app entra de novo.
+
+## 6. Problemas comuns
+
+| Sintoma | Causa e solução |
+| --- | --- |
+| O app ou a integração recebe `404` em `/api/v1` | A API v1 foi removida. Atualize o app para a API v2 (`/api/v2`, documentada em `/api/docs`). |
+| A API responde `404` em tudo, inclusive `/api/docs` | `API_ENABLED` está `false`. |
+| A API responde `503` com `codigo: chave_insegura` | `API_JWT_KEY` vazia, com menos de 32 caracteres ou igual ao `.env.example`. Gere uma em Configurações → API. |
+| A API responde `503` com `codigo: banco_desatualizado` | Há migrations pendentes. Rode a atualização do banco (ou `POST /api/v2/sistema/banco`, com a permissão `cSistema`). |
+| Todo mundo precisou entrar de novo no app | Esperado: a `create_api_sessoes` apaga os refresh tokens da v1. |

@@ -62,7 +62,7 @@ Se o grupo do usuário exige 2FA e ele ainda não ativou, o login devolve `dois_
 
 O cliente tem login próprio em `POST /cliente/auth/login`. Os tokens de cliente só valem nas rotas `/cliente/...`, e um token de usuário não abre essas rotas. A área do cliente também tem:
 
-- Cadastro com captcha (`GET /cliente/auth/captcha`, depois `POST /cliente/auth/cadastro`).
+- Cadastro com captcha (`GET /cliente/auth/captcha`, depois `POST /cliente/auth/cadastro`). Cada captcha vale uma tentativa: errou, ou o cadastro foi recusado, peça outro (`422 captcha_usado` no reuso).
 - Recuperação de senha (`POST /cliente/auth/senha/recuperar` e `POST /cliente/auth/senha/redefinir`).
 - Consulta das próprias OS, compras e cobranças, abertura de OS e PIX.
 
@@ -113,4 +113,4 @@ Cada IP tem um limite de requisições por minuto (`API_RATE_LIMIT`). Os cabeça
 
 ## Mudanças em relação à v1
 
-A API v1 (`/api/v1`) foi removida e responde `404`. A v2 não é compatível com ela; a seção "Quem usa a API" do [guia de migração](migracao-4x-para-5.md) lista as diferenças.
+A API v1 (`/api/v1`) foi removida na v6 e responde `404`. A v2 não é compatível com ela; a seção "Quem usa a API" do [guia 5.x → v6](migracao-5x-para-6.md) lista as diferenças.
