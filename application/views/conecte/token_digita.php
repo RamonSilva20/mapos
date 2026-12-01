@@ -9,6 +9,7 @@
 $entrada = [
     'titulo' => 'Código de recuperação',
     'secundaria' => ['label' => 'Voltar ao login', 'href' => site_url('mine'), 'icon' => 'log-in'],
+    'pwa' => 'cliente',
 ];
 include APPPATH . 'views/entrada/inicio.php';
 ?>

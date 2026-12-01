@@ -175,6 +175,7 @@ Para listar todos os comandos de terminal disponíveis, basta executar o comando
 * [Autenticação em dois fatores](docs/dois-fatores.md)
 * [Cabeçalhos de segurança e CSP](docs/cabecalhos-de-seguranca.md)
 * [Cookies e sessão](docs/cookies-e-sessao.md)
+* [Aplicativo instalável (PWA)](docs/pwa.md)
 * [Design system (`DESIGN.md`)](DESIGN.md)
 
 ### Estrelas

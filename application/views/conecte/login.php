@@ -16,6 +16,7 @@
 $entrada = [
     'titulo' => 'Área do cliente',
     'secundaria' => ['label' => 'Acesso da equipe', 'href' => site_url('login'), 'icon' => 'log-in'],
+    'pwa' => 'cliente',
 ];
 include APPPATH . 'views/entrada/inicio.php';
 ?>

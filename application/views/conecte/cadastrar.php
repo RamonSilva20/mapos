@@ -15,6 +15,7 @@ $errosDeCampo = array_diff_key($erros, ['_geral' => true]);
 $entrada = [
     'titulo' => 'Criar conta',
     'secundaria' => ['label' => 'Já tenho conta', 'href' => site_url('mine'), 'icon' => 'log-in'],
+    'pwa' => 'cliente',
 ];
 include APPPATH . 'views/entrada/inicio.php';
 ?>

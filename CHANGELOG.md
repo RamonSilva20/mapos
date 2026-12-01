@@ -14,6 +14,7 @@ API reescrita do zero: a v2, em `/api/v2`, com documentação navegável em `/ap
 - Sessões da API revogáveis, com refresh token rotativo de uso único (só o hash fica no banco), detecção de reuso e duração máxima da sessão. Listar e encerrar sessões pela API.
 - Login em dois passos para quem tem 2FA, e ativação do 2FA pela API.
 - Erros no formato RFC 9457 com `codigo` estável e mensagens por campo.
+- Aplicativo instalável (PWA): o painel e a área do cliente podem ser instalados no celular e no computador, com ícone próprio, janela sem a barra do navegador e a página "Sem conexão" quando a rede cai. O menu do usuário ganha "Instalar aplicativo". Nenhuma tela com dados fica em cache no aparelho. Ver docs/pwa.md. Ideia da #3065 [@silvacharles](https://github.com/silvacharles)
 
 ### Changed
 - Configurações › API: a URL base passa a ser `/api/v2`, com link para a documentação; validade do access token de 5 minutos a 1 hora (padrão 15 minutos) e as durações da sessão.
@@ -24,6 +25,7 @@ API reescrita do zero: a v2, em `/api/v2`, com documentação navegável em `/ap
 
 ### Fixed
 - O instalador não exige mais `allow_url_fopen`: o Map-OS faz as requisições externas com cURL, que já é requisito.
+- A compressão da saída (hook `compress`) só mexe em HTML: em JavaScript ela juntava as linhas e transformava o resto do arquivo em comentário.
 
 ## [5.3.2] - 2026-11-16
 

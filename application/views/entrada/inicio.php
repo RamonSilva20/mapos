@@ -18,7 +18,11 @@
  * A ação secundária tem 44px no celular (DESIGN.md) e, abaixo de sm, mostra
  * só o ícone, para a marca caber em 320px.
  *
- * @var array{titulo: string, secundaria?: array} $entrada
+ * 'pwa' diz qual aplicativo instalável a tela oferece (views/tema/pwa.php):
+ * 'painel' (padrão) ou 'cliente' nas telas da área do cliente; false não
+ * liga o manifest nem o service worker (a própria página offline).
+ *
+ * @var array{titulo: string, secundaria?: array, pwa?: 'painel'|'cliente'|false} $entrada
  */
 $nomeSistema = (string) ($this->config->item('app_name') ?: 'Map-OS');
 ?><!doctype html>
@@ -30,6 +34,11 @@ $nomeSistema = (string) ($this->config->item('app_name') ?: 'Map-OS');
     <meta name="csrf-cookie-name" content="<?= e(config_item('csrf_cookie_name')) ?>">
     <title><?= e($entrada['titulo'] . ' — ' . $nomeSistema) ?></title>
     <link rel="icon" type="image/png" href="<?= e(base_url('assets/img/favicon.png')) ?>">
+    <?php if (($entrada['pwa'] ?? 'painel') !== false) {
+        $pwaContexto = $entrada['pwa'] ?? 'painel';
+        $pwaNomeSistema = $nomeSistema;
+        include APPPATH . 'views/tema/pwa.php';
+    } ?>
     <link rel="stylesheet" href="<?= e(assetUrl('assets/dist/app.css')) ?>">
     <script type="module" src="<?= e(assetUrl('assets/js/app.js')) ?>"></script>
 </head>
