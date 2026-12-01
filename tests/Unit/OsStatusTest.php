@@ -195,4 +195,25 @@ final class OsStatusTest extends MaposTestCase
         $this->assertArrayNotHasKey(8, osStatusOpcoesDaRegra(OS_STATUS_INICIAL_RECUSADAS));
         $this->assertSame('Finalizado (Finalizada)', osStatusOpcoesDaRegra(OS_STATUS_FATURAR_RECUSADAS)[7]);
     }
+
+    public function testTextoDaAuditoriaNuncaPassaDeCemCaracteres(): void
+    {
+        $this->assertSame('Moveu o status de OS ID 3 para cima (Aberto)', osStatusAuditoriaTexto('Moveu o status de OS ID 3 para cima', ' (Aberto)'));
+        $this->assertSame('Sem acessório', osStatusAuditoriaTexto('Sem acessório'));
+
+        // O acessório é cortado com reticências, o principal fica inteiro.
+        $principal = 'Mudou ' . str_repeat('ã', 60);
+        $texto = osStatusAuditoriaTexto($principal, ' (' . str_repeat('é', 45) . ')');
+        $this->assertSame(100, mb_strlen($texto), 'Conta caracteres, não bytes.');
+        $this->assertStringStartsWith($principal . ' (éé', $texto);
+        $this->assertStringEndsWith('é…', $texto);
+
+        // Sem espaço útil para o acessório, ele sai por inteiro em vez de sobrar um toco.
+        $this->assertSame($principal . str_repeat('x', 31), osStatusAuditoriaTexto($principal . str_repeat('x', 31), ' (Aberto)'));
+
+        // Último recurso: um principal fora do limite (não acontece com dados validados) ainda cabe na coluna.
+        $longo = osStatusAuditoriaTexto(str_repeat('ç', 150), ' (Aberto)');
+        $this->assertSame(100, mb_strlen($longo));
+        $this->assertStringEndsWith('ç…', $longo);
+    }
 }

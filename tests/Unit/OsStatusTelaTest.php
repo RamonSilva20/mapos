@@ -237,7 +237,7 @@ final class OsStatusTelaTest extends MaposTestCase
         $novo = $this->db->where('nome', 'Aguardando cliente')->get('os_status')->row();
         $this->assertNotNull($novo);
         $this->assertSame(['aguardando', 'warning', 10, 1, 1], [$novo->etapa, $novo->cor, (int) $novo->ordem, (int) $novo->listar, (int) $novo->ativo]);
-        $this->assertStringContainsString('Cadastrou o status de OS "Aguardando cliente"', self::$auditoria[0]);
+        $this->assertSame(['Cadastrou status de OS ID 10: "Aguardando cliente" (Aguardando)'], self::$auditoria);
     }
 
     public function testNomeRepetidoEtapaECorInvalidasVoltamComErroPorCampo(): void
@@ -264,7 +264,7 @@ final class OsStatusTelaTest extends MaposTestCase
         $renomeado = $this->controller(['nome' => 'Aguardando peça', 'cor' => 'warning', 'listar' => '1', 'ativo' => '1'], idDaUrl: 6);
         $this->assertSame('os_status', $this->chamar($renomeado, 'editar'));
         $this->assertSame(['Aguardando peça', 'aguardando'], [$this->linhaDoStatus(6)->nome, $this->linhaDoStatus(6)->etapa]);
-        $this->assertStringContainsString('nome: Aguardando Peças → Aguardando peça', self::$auditoria[0]);
+        $this->assertSame(['Renomeou o status de OS ID 6 para "Aguardando peça" (era "Aguardando Peças")'], self::$auditoria);
     }
 
     public function testNaoDesativaOStatusDeUmaOsNovaNemODoFaturar(): void
@@ -302,7 +302,7 @@ final class OsStatusTelaTest extends MaposTestCase
         $this->assertSame('os_status', $this->chamar($controller, 'excluir'));
         $this->assertSame('Status excluído.', $controller->session->flash['success']);
         $this->assertSame(0, $this->db->where('id', 5)->count_all_results('os_status'));
-        $this->assertSame(['Excluiu o status de OS "Em Andamento" (ID 5).'], self::$auditoria);
+        $this->assertSame(['Excluiu o status de OS ID 5: "Em Andamento"'], self::$auditoria);
     }
 
     public function testMoverTrocaComOVizinhoERenumera(): void
@@ -332,7 +332,144 @@ final class OsStatusTelaTest extends MaposTestCase
         $aceita = $this->controller(['os_status_inicial' => '1', 'os_status_faturar' => '7']);
         $this->assertSame('os_status', $this->chamar($aceita, 'regras'));
         $this->assertSame(['os_status_inicial' => 1, 'os_status_faturar' => 7], $aceita->mapos_model->salvo);
-        $this->assertSame(['Alterou o status de uma OS nova: "Aberto" → "Orçamento".', 'Alterou o status do Faturar: "Faturado" → "Finalizado".'], self::$auditoria);
+        $this->assertSame(['Alterou o status de uma OS nova para "Orçamento" (era "Aberto")', 'Alterou o status do Faturar para "Finalizado" (era "Faturado")'], self::$auditoria);
+    }
+
+    /** Exatamente 45 caracteres (o máximo do nome), com acentos: mais bytes que caracteres. */
+    private function nome45(string $semente): string
+    {
+        $nome = mb_substr(str_repeat($semente, 45), 0, 45);
+        $this->assertSame(45, mb_strlen($nome));
+        $this->assertGreaterThan(45, strlen($nome));
+
+        return $nome;
+    }
+
+    /** logs.tarefa é VARCHAR(100): o MySQL corta sem erro o que passar disso. */
+    private function afirmarQueCabeNaColunaDaAuditoria(): string
+    {
+        $this->assertNotSame([], self::$auditoria, 'A ação não foi registrada.');
+        foreach (self::$auditoria as $tarefa) {
+            $this->assertLessThanOrEqual(100, mb_strlen($tarefa), 'Passa de 100 caracteres (' . mb_strlen($tarefa) . "): {$tarefa}");
+        }
+
+        return implode("\n", self::$auditoria);
+    }
+
+    /** Um status com o maior id possível (10 dígitos) e o nome mais longo possível, no fim da ordem. */
+    private function statusDeIdMaiorEPiorNome(string $nome, string $etapa = 'em_andamento'): int
+    {
+        $this->db->insert('os_status', ['id' => 2147483000, 'nome' => $nome, 'etapa' => $etapa, 'cor' => 'progress', 'ordem' => 10, 'listar' => 1, 'ativo' => 1]);
+
+        return 2147483000;
+    }
+
+    public function testAuditoriaDoCadastroCabeNaColunaNoPiorCaso(): void
+    {
+        $this->statusDeIdMaiorEPiorNome('Reserva do id');
+        $nome = $this->nome45('Ação-Ü');
+
+        $this->assertSame('os_status', $this->chamar($this->controller(['nome' => $nome, 'etapa' => 'em_andamento', 'cor' => 'warning', 'listar' => '1', 'ativo' => '1']), 'adicionar'));
+
+        $registro = $this->afirmarQueCabeNaColunaDaAuditoria();
+        $this->assertCount(1, self::$auditoria);
+        $this->assertStringContainsString("\"{$nome}\"", $registro, 'O nome inteiro.');
+        $this->assertStringContainsString('(Em andamento)', $registro, 'O rótulo da etapa, não a chave.');
+        $this->assertStringContainsString('ID 2147483001', $registro);
+        $this->assertStringNotContainsString('em_andamento', $registro);
+    }
+
+    public function testAuditoriaDaEdicaoDeTodosOsCamposCabeNaColunaESemPerderNada(): void
+    {
+        $antigo = $this->nome45('Öção-');
+        $novo = $this->nome45('Ñãé-');
+        $id = $this->statusDeIdMaiorEPiorNome($antigo);
+
+        $controller = $this->controller(['nome' => $novo, 'etapa' => 'aguardando', 'cor' => 'azulescuro'], idDaUrl: $id);
+        $this->assertSame('os_status', $this->chamar($controller, 'editar'));
+
+        $linha = $this->linhaDoStatus($id);
+        $this->assertSame([$novo, 'aguardando', 'azulescuro', 0, 0], [$linha->nome, $linha->etapa, $linha->cor, (int) $linha->listar, (int) $linha->ativo], 'Tudo foi gravado.');
+
+        $registro = $this->afirmarQueCabeNaColunaDaAuditoria();
+        $this->assertStringContainsString("para \"{$novo}\"", $registro, 'O nome novo inteiro.');
+        $this->assertStringContainsString("\"{$antigo}\"", $registro, 'O nome antigo não se perde: vai em um registro à parte.');
+        $this->assertStringContainsString('Em andamento → Aguardando', $registro, 'Etapa pelo rótulo.');
+        $this->assertStringContainsString(OS_STATUS_CORES_ROTULOS['progress'] . ' → Azul-escuro', $registro, 'Cor pelo rótulo.');
+        $this->assertStringContainsString("Listagem sem filtro do status de OS ID {$id}: sim → não", $registro, 'Listar em sim/não.');
+        $this->assertStringContainsString("Desativou o status de OS ID {$id}", $registro);
+        $this->assertDoesNotMatchRegularExpression('/em_andamento|→ [01]\b|: [01] →/', $registro, 'Sem chave crua nem 0/1.');
+        $this->assertCount(6, self::$auditoria, 'Nome (2 registros, por causa do nome antigo), etapa, cor, listar e ativo.');
+    }
+
+    public function testAuditoriaDeEdicaoSemMudarONomeIdentificaOStatusSemPassarDoLimite(): void
+    {
+        $nome = $this->nome45('Çã-Éü');
+        $id = $this->statusDeIdMaiorEPiorNome($nome);
+
+        $controller = $this->controller(['nome' => $nome, 'etapa' => 'em_andamento', 'cor' => 'azulescuro', 'listar' => '1', 'ativo' => '1'], idDaUrl: $id);
+        $this->assertSame('os_status', $this->chamar($controller, 'editar'));
+
+        $registro = $this->afirmarQueCabeNaColunaDaAuditoria();
+        $this->assertCount(1, self::$auditoria);
+        $this->assertStringContainsString("Cor do status de OS ID {$id}: " . OS_STATUS_CORES_ROTULOS['progress'] . ' → Azul-escuro', $registro);
+        $this->assertStringContainsString('…', $registro, 'O nome, que é só contexto, foi cortado com reticências.');
+    }
+
+    public function testEdicaoSemMudancaNaoRegistraNada(): void
+    {
+        $controller = $this->controller(['nome' => 'Aguardando Peças', 'etapa' => 'aguardando', 'cor' => 'warning', 'listar' => '1', 'ativo' => '1'], idDaUrl: 6);
+
+        $this->assertSame('os_status', $this->chamar($controller, 'editar'));
+        $this->assertSame([], self::$auditoria);
+    }
+
+    public function testAuditoriaDeAtivarEListarMostraAAcaoENaoZeroOuUm(): void
+    {
+        $this->db->where('id', 6)->update('os_status', ['listar' => 0, 'ativo' => 0]);
+
+        $controller = $this->controller(['nome' => 'Aguardando Peças', 'etapa' => 'aguardando', 'cor' => 'warning', 'listar' => '1', 'ativo' => '1'], idDaUrl: 6);
+        $this->assertSame('os_status', $this->chamar($controller, 'editar'));
+
+        $registro = $this->afirmarQueCabeNaColunaDaAuditoria();
+        $this->assertStringContainsString('Listagem sem filtro do status de OS ID 6: não → sim', $registro);
+        $this->assertStringContainsString('Ativou o status de OS ID 6', $registro);
+    }
+
+    public function testAuditoriaDeMoverEExcluirCabeNaColunaNoPiorCaso(): void
+    {
+        $nome = $this->nome45('Ãç-Ñé');
+        $id = $this->statusDeIdMaiorEPiorNome($nome);
+
+        $this->assertSame('os_status', $this->chamar($this->controller(['alvo' => "{$id}:subir"]), 'mover'));
+        $registro = $this->afirmarQueCabeNaColunaDaAuditoria();
+        $this->assertStringContainsString("Moveu o status de OS ID {$id} para cima", $registro);
+        $this->assertStringContainsString("\"{$nome}\"", $registro, 'O nome cabe inteiro ao lado do id.');
+
+        self::$auditoria = [];
+        $this->assertSame('os_status', $this->chamar($this->controller(['id' => (string) $id]), 'excluir'));
+        $registro = $this->afirmarQueCabeNaColunaDaAuditoria();
+        $this->assertCount(1, self::$auditoria);
+        $this->assertStringContainsString("\"{$nome}\"", $registro, 'Excluído, só o nome identifica o status.');
+        $this->assertStringContainsString("ID {$id}", $registro);
+    }
+
+    public function testAuditoriaDasRegrasCabeNaColunaComOsQuatroNomesNoLimite(): void
+    {
+        // Status de uma OS nova: 3 -> 1; Faturar: 8 -> 7. Os quatro com 45 caracteres.
+        $nomes = [3 => $this->nome45('Àã-Ôê'), 1 => $this->nome45('Çõ-Úí'), 8 => $this->nome45('Éü-Ãç'), 7 => $this->nome45('Ñé-Óâ')];
+        foreach ($nomes as $id => $nome) {
+            $this->db->where('id', $id)->update('os_status', ['nome' => $nome]);
+        }
+
+        $this->assertSame('os_status', $this->chamar($this->controller(['os_status_inicial' => '1', 'os_status_faturar' => '7'], configuracao: ['os_status_inicial' => '3', 'os_status_faturar' => '8']), 'regras'));
+
+        $registro = $this->afirmarQueCabeNaColunaDaAuditoria();
+        foreach ($nomes as $nome) {
+            $this->assertStringContainsString("\"{$nome}\"", $registro, 'Os nomes, novos e antigos, ficam inteiros em algum registro.');
+        }
+        $this->assertStringContainsString("para \"{$nomes[1]}\"", $registro);
+        $this->assertStringContainsString("para \"{$nomes[7]}\"", $registro);
     }
 
     public function testTelasRenderizamEscapandoONome(): void
