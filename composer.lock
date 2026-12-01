@@ -823,16 +823,16 @@
         },
         {
             "name": "mercadopago/dx-php",
-            "version": "3.16.0",
+            "version": "3.16.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/mercadopago/sdk-php.git",
-                "reference": "6138da3381549e4d0a5839440e6f0e35d1760e7a"
+                "reference": "faf12a0f2a01a1cee095621f9ed31aecbe16891b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/mercadopago/sdk-php/zipball/6138da3381549e4d0a5839440e6f0e35d1760e7a",
-                "reference": "6138da3381549e4d0a5839440e6f0e35d1760e7a",
+                "url": "https://api.github.com/repos/mercadopago/sdk-php/zipball/faf12a0f2a01a1cee095621f9ed31aecbe16891b",
+                "reference": "faf12a0f2a01a1cee095621f9ed31aecbe16891b",
                 "shasum": ""
             },
             "require": {
@@ -858,9 +858,9 @@
             "homepage": "https://github.com/mercadopago/sdk-php",
             "support": {
                 "issues": "https://github.com/mercadopago/sdk-php/issues",
-                "source": "https://github.com/mercadopago/sdk-php/tree/3.16.0"
+                "source": "https://github.com/mercadopago/sdk-php/tree/3.16.1"
             },
-            "time": "2026-08-27T18:14:23+00:00"
+            "time": "2026-11-24T03:45:13+00:00"
         },
         {
             "name": "mk-j/php_xlsxwriter",
