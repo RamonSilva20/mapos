@@ -107,13 +107,18 @@ final class Administracao extends Modulo
                     'publicada_em' => Schema::dataHora()->anulavel()->obrigatorio(),
                     'notas' => Schema::texto()->anulavel()->obrigatorio(),
                     'tem_atualizacao' => Schema::booleano()->obrigatorio(),
+                    'versao_principal' => Schema::booleano()->obrigatorio()->descricao('A última versão é de uma versão principal nova (ex.: 5.x → 6.x): a atualização exige `confirmar_versao_principal`.'),
+                    'guia_migracao' => Schema::url()->anulavel()->obrigatorio()->descricao('Guia de migração entre as versões principais.'),
                     'problemas' => Schema::lista(Schema::texto())->obrigatorio(),
                 ]))
                 ->erros(502),
 
             Rota::post('/sistema/atualizacao', [self::class, 'atualizarMapos'])->permissao('cSistema')->tag('Sistema')
-                ->resumo('Atualiza o Map-OS para uma versão', 'Baixa a release do GitHub, confere e troca os arquivos. Depois, chame `POST /sistema/banco`.')
-                ->corpo(Schema::objeto(['versao' => Schema::texto()->obrigatorio()->max(40)->exemplo('v5.5.0')]))
+                ->resumo('Atualiza o Map-OS para uma versão', 'Baixa a release do GitHub, confere e troca os arquivos. Depois, chame `POST /sistema/banco`. Para uma versão principal nova (ex.: 5.x → 6.x), envie `confirmar_versao_principal: true` depois de ler o guia.')
+                ->corpo(Schema::objeto([
+                    'versao' => Schema::texto()->obrigatorio()->max(40)->exemplo('v5.5.0'),
+                    'confirmar_versao_principal' => Schema::booleano()->padrao(false),
+                ]))
                 ->dados(Schema::objeto(['versao' => Schema::texto()->obrigatorio()]))
                 ->erros(500),
 
@@ -409,14 +414,17 @@ final class Administracao extends Modulo
             'publicada_em' => Valor::dataHora($release['publicada_em'] ?? null),
             'notas' => Valor::textoOuNulo($release['notas'] ?? null),
             'tem_atualizacao' => $atualizador->temAtualizacao($release),
+            'versao_principal' => $atualizador->mudaVersaoPrincipal($release),
+            'guia_migracao' => $atualizador->mudaVersaoPrincipal($release) ? $atualizador->guiaDaVersaoPrincipal($release) : null,
             'problemas' => array_values(array_map('strval', $atualizador->problemasDoAmbiente())),
         ]);
     }
 
     public function atualizarMapos(): Resposta
     {
+        $corpo = $this->ctx->corpo();
         try {
-            $resultado = $this->ctx->biblioteca('github_updater')->atualizar($this->ctx->corpo()['versao']);
+            $resultado = $this->ctx->biblioteca('github_updater')->atualizar($corpo['versao'], (bool) $corpo['confirmar_versao_principal']);
         } catch (Throwable $e) {
             log_message('error', 'API, atualização do Map-OS: ' . $e->getMessage());
 

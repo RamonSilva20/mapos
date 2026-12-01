@@ -53,7 +53,7 @@ updates:
     # produção costuma puxar patch de várias outras via constraint.
     groups:
       dev-dependencies:
-        dependency-type: 'dev'
+        dependency-type: 'development'
       phpstan:
         patterns:
           - 'phpstan/phpstan'

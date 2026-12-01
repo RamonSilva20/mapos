@@ -12,6 +12,8 @@ Configurações → Atualizar → **Verificar atualização** (precisa da permis
 6. Cada arquivo que vai ser substituído é copiado antes para `application/cache/atualizacao/backup-<versão>-<data>`. Se qualquer cópia falhar, tudo volta ao que era. Só o backup da última atualização fica guardado.
 7. O número da versão em `application/config/config.php` é atualizado.
 
+**Versão principal nova** (por exemplo, da 5.x para a 6.x): ela muda o sistema de forma incompatível (a 6.0 remove a API v1). A tela avisa, mostra o link do guia de migração (`docs/migracao-5x-para-6.md`) e só atualiza depois que você marca a confirmação "Li o guia de migração…". Pela API, envie `confirmar_versao_principal: true` em `POST /api/v2/sistema/atualizacao`. Atualizações dentro da mesma versão principal (5.3 → 5.4) seguem como antes.
+
 ## O que nunca é alterado
 
 `application/.env`, `assets/anexos`, `assets/arquivos`, `assets/uploads`, `assets/userImage`, `application/storage`, `application/logs`, `application/cache` e a pasta `install/`. Para proteger mais caminhos nesta instalação, use `ignored_files` em `application/config/github_updater.php`.
