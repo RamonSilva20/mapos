@@ -25,6 +25,17 @@ if (! defined('OS_ETAPAS')) {
     ]);
 }
 
+if (! defined('OS_HISTORICO_ORIGENS')) {
+    /** De onde veio cada mudança de status (os_historico.origem) e como a linha do tempo mostra. */
+    define('OS_HISTORICO_ORIGENS', [
+        'painel' => null,
+        'api' => 'pelo aplicativo',
+        'cliente' => 'pela área do cliente',
+        'faturamento' => 'ao faturar',
+        'fatura_excluida' => 'fatura excluída',
+    ]);
+}
+
 if (! defined('OS_STATUS_CORES')) {
     /** Variantes do pill-status que um status pode usar (DESIGN.md: nunca a cor de ação). */
     define('OS_STATUS_CORES', ['success', 'warning', 'danger', 'info', 'progress', 'neutral', 'azulescuro', 'roxo']);
@@ -79,7 +90,8 @@ if (! function_exists('osStatusDefinir')) {
             return;
         }
 
-        $registro = array_map(static fn ($l): object => osStatusNormalizar((object) $l), array_values($linhas));
+        $registro = array_map(static fn ($l): object => osStatusNormalizar((object) $l), $linhas);
+        usort($registro, static fn (object $a, object $b): int => [$a->ordem, $a->id] <=> [$b->ordem, $b->id]);
     }
 }
 
@@ -101,6 +113,77 @@ if (! function_exists('osStatusNormalizar')) {
     }
 }
 
+if (! defined('OS_STATUS_GRUPOS')) {
+    // Grupos do filtro ?status= das OS e dos cards do painel (#3037), pelas
+    // etapas: "andamento" (ainda com a oficina) e "orcamento" (esperando o
+    // cliente aprovar).
+    define('OS_STATUS_GRUPOS', [
+        'andamento' => ['aberta', 'em_andamento', 'aguardando'],
+        'orcamento' => ['orcamento'],
+    ]);
+}
+
+if (! function_exists('osStatusFiltrar')) {
+    /**
+     * Filtro ?status= de uma consulta de OS: um grupo (andamento, orcamento:
+     * pelas etapas), o id de um status ou o nome dele (links antigos, como
+     * ?status=Aberto, continuam valendo).
+     */
+    function osStatusFiltrar(object $db, string $filtro): void
+    {
+        $etapas = OS_STATUS_GRUPOS[$filtro] ?? null;
+        if ($etapas !== null) {
+            $db->where_in('os.status_id', osStatusIdsDasEtapas(...$etapas) ?: [0]);
+        } elseif (ctype_digit($filtro)) {
+            $db->where('os.status_id', (int) $filtro);
+        } else {
+            $statusDoNome = osStatusPorNome($filtro);
+            $db->where('os.status_id', $statusDoNome !== null ? $statusDoNome->id : 0);
+        }
+    }
+}
+
+if (! defined('OS_STATUS_CAMPOS')) {
+    /** Colunas do status que as consultas de OS trazem junto (ver osStatusJuntar). */
+    define('OS_STATUS_CAMPOS', 'os_status.nome AS status, os_status.etapa AS status_etapa, os_status.cor AS status_cor');
+}
+
+if (! function_exists('osStatusJuntar')) {
+    /**
+     * JOIN com os_status numa consulta que já tem a tabela os: a linha passa a
+     * trazer status (nome), status_etapa e status_cor (OS_STATUS_CAMPOS).
+     *
+     *     $db->select('os.*, ' . OS_STATUS_CAMPOS)->from('os');
+     *     osStatusJuntar($db);
+     */
+    function osStatusJuntar(object $db, string $tabelaOs = 'os'): void
+    {
+        $db->join('os_status', 'os_status.id = ' . $tabelaOs . '.status_id', 'left');
+    }
+}
+
+if (! function_exists('osStatusDoBanco')) {
+    /**
+     * Lê os_status pela instância do CodeIgniter, na primeira vez que alguém
+     * pede a lista (painel, área do cliente, API, cron). Fora do framework
+     * (testes) ou antes da migration, null.
+     *
+     * @return list<object>|null
+     */
+    function osStatusDoBanco(): ?array
+    {
+        if (! function_exists('get_instance')) {
+            return null;
+        }
+        $ci = get_instance();
+        if (! is_object($ci) || ! isset($ci->db) || ! $ci->db->table_exists('os_status')) {
+            return null;
+        }
+
+        return $ci->db->order_by('ordem')->order_by('id')->get('os_status')->result();
+    }
+}
+
 if (! function_exists('osStatusLista')) {
     /**
      * Todos os status (ativos e inativos), na ordem configurada.
@@ -109,9 +192,20 @@ if (! function_exists('osStatusLista')) {
      */
     function osStatusLista(): array
     {
+        static $tentouOBanco = false;
+
         $registro = osStatusRegistro();
         if ($registro !== null) {
             return $registro;
+        }
+        if (! $tentouOBanco) {
+            $tentouOBanco = true;
+            $linhas = osStatusDoBanco();
+            if ($linhas !== null && $linhas !== []) {
+                osStatusDefinir($linhas);
+
+                return osStatusRegistro();
+            }
         }
 
         return array_map(static fn (array $s, int $i): object => osStatusNormalizar((object) ($s + ['ordem' => $i + 1])), OS_STATUS_PADRAO, array_keys(OS_STATUS_PADRAO));
@@ -178,7 +272,7 @@ if (! function_exists('osStatusOpcoes')) {
      * Opções do select de status (id => nome): os ativos, na ordem, mais o
      * status atual da OS mesmo se estiver inativo (para não sumir da tela).
      *
-     * @return array<string, string>
+     * @return array<int|string, string> id => nome (o select usa a chave como texto)
      */
     function osStatusOpcoes($atual = null): array
     {
@@ -187,6 +281,24 @@ if (! function_exists('osStatusOpcoes')) {
             if ($s->ativo || ($atual !== null && $s->id === (int) $atual)) {
                 $opcoes[(string) $s->id] = $s->nome;
             }
+        }
+
+        return $opcoes;
+    }
+}
+
+if (! function_exists('osStatusOpcoesDoFiltro')) {
+    /**
+     * Opções dos filtros de status (id => nome): todos, inclusive os inativos,
+     * para achar OS antigas.
+     *
+     * @return array<int|string, string> id => nome
+     */
+    function osStatusOpcoesDoFiltro(): array
+    {
+        $opcoes = [];
+        foreach (osStatusLista() as $s) {
+            $opcoes[(string) $s->id] = $s->ativo ? $s->nome : $s->nome . ' (inativo)';
         }
 
         return $opcoes;
@@ -212,6 +324,32 @@ if (! function_exists('osStatusInicialId')) {
         }
 
         return osStatusAtivos()[0]->id ?? 0;
+    }
+}
+
+if (! function_exists('osStatusFaturarId')) {
+    /**
+     * Status aplicado ao Faturar: a configuração os_status_faturar (id), se for
+     * um status ativo fora das etapas cancelada e orcamento; senão o primeiro
+     * ativo da etapa faturada (na v5, Faturado).
+     */
+    function osStatusFaturarId($configurado = null): int
+    {
+        $s = osStatusPorId($configurado);
+        if ($s !== null && $s->ativo && ! in_array($s->etapa, ['cancelada', 'orcamento'], true)) {
+            return $s->id;
+        }
+
+        // Primeiro a etapa faturada; sem nenhum ativo nela, a finalizada.
+        foreach (['faturada', 'finalizada'] as $etapa) {
+            foreach (osStatusDasEtapas($etapa) as $s) {
+                if ($s->ativo) {
+                    return $s->id;
+                }
+            }
+        }
+
+        return osStatusInicialId();
     }
 }
 

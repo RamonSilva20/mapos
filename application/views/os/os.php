@@ -26,7 +26,7 @@ $colunas = [
     ['key' => 'responsavel', 'label' => 'Responsável', 'nowrap' => true, 'hide_until' => '2xl'],
     ['label' => 'Entrada', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($o) => dataBr($o->dataInicial)],
     ['label' => 'Entrega', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($o) => dataBr($o->dataFinal)],
-    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($o) => component('pill-status', osStatusPill($o->status))],
+    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($o) => component('pill-status', osStatusPill($o->status, $o->status_cor ?? null))],
     ['label' => 'Total', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => dinheiro($o->total)],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) use ($pode, $controle_editos) {
         $numero = 'OS ' . $o->idOs;
@@ -92,7 +92,7 @@ $resumo = ($total === 1 ? '1 ordem de serviço' : number_format($total, 0, ',', 
             'name' => 'status',
             'label' => 'Status',
             'placeholder' => 'Todos',
-            'options' => ['andamento' => 'Em andamento (todos)', 'orcamento' => 'Orçamento e negociação'] + array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES)),
+            'options' => ['andamento' => 'Em andamento (todos)', 'orcamento' => 'Orçamento e negociação'] + osStatusOpcoesDoFiltro(),
             'selected' => $filtros['status'] ?? null,
         ]) ?>
         <?= component('input', [

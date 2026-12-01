@@ -389,7 +389,7 @@ class Mine extends CI_Controller
             'anexos' => $this->os_model->getAnexos($idOs),
             // Os trechos do painel (os/partes/*) sem as ações de edição.
             'pode' => ['editar' => false],
-            'garantia_ate' => osVencimentoGarantia($os->dataFinal, $os->garantia, $os->status),
+            'garantia_ate' => osVencimentoGarantia($os->dataFinal, $os->garantia, $os),
             'pix' => $pixPayload === null ? null : [
                 'payload' => $pixPayload,
                 'qr' => $this->os_model->getQrCode($idOs, $pixKey, $emitente),
@@ -469,6 +469,7 @@ class Mine extends CI_Controller
 
             if ($erros === []) {
                 $texto = fn (string $campo) => osTextoParaGravar(is_string($this->input->post($campo)) ? $this->input->post($campo) : '');
+                $statusInicial = osStatusInicialId($this->configuracao('os_status_inicial'));
                 $dados = [
                     'dataInicial' => date('Y-m-d'),
                     'clientes_id' => $idCliente,
@@ -476,7 +477,7 @@ class Mine extends CI_Controller
                     'dataFinal' => date('Y-m-d'),
                     'descricaoProduto' => $texto('descricaoProduto'),
                     'defeito' => $texto('defeito'),
-                    'status' => 'Aberto',
+                    'status_id' => $statusInicial,
                     'observacoes' => $texto('observacoes'),
                     'faturado' => 0,
                 ];
@@ -488,7 +489,7 @@ class Mine extends CI_Controller
                     $this->load->model('os_model');
 
                     // Histórico de status da OS (#2842); sem usuário = aberta pelo cliente.
-                    $this->os_model->registrarStatus((int) $idOs, null, 'Aberto', null);
+                    $this->os_model->registrarStatus((int) $idOs, null, $statusInicial, null, 'cliente');
 
                     $remetentes = array_map(static fn ($usuario) => $usuario->email, $this->usuarios_model->getAll());
                     $remetentes[] = (string) $this->session->userdata('email');

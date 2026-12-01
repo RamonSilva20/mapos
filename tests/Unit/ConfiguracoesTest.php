@@ -27,7 +27,7 @@ final class ConfiguracoesTest extends MaposTestCase
         }
 
         $v4 = ['app_name', 'per_page', 'os_notification', 'email_automatico', 'control_estoque', 'notifica_whats', 'control_baixa', 'control_editos', 'control_edit_vendas',
-            'os_status_list', 'control_2vias', 'pix_key', 'IMPRIMIR_ANEXOS', 'API_ENABLED', 'API_TOKEN_EXPIRE_TIME', 'API_JWT_KEY',
+            'control_2vias', 'pix_key', 'IMPRIMIR_ANEXOS', 'API_ENABLED', 'API_TOKEN_EXPIRE_TIME', 'API_JWT_KEY',
             'EMAIL_PROTOCOL', 'EMAIL_SMTP_HOST', 'EMAIL_SMTP_CRYPTO', 'EMAIL_SMTP_PORT', 'EMAIL_SMTP_USER', 'EMAIL_SMTP_PASS',
             'PAYMENT_GATEWAYS_EFI_PRODUCTION', 'PAYMENT_GATEWAYS_EFI_CREDENTIAIS_CLIENT_ID', 'PAYMENT_GATEWAYS_EFI_CREDENTIAIS_CLIENT_SECRET', 'PAYMENT_GATEWAYS_EFI_BOLETO_EXPIRATION',
             'PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_PUBLIC_KEY', 'PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_ACCESS_TOKEN', 'PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_CLIENT_ID',
@@ -35,6 +35,9 @@ final class ConfiguracoesTest extends MaposTestCase
             'PAYMENT_GATEWAYS_ASAAS_NOTIFY', 'PAYMENT_GATEWAYS_ASAAS_CREDENTIAIS_API_KEY', 'PAYMENT_GATEWAYS_ASAAS_BOLETO_EXPIRATION'];
 
         $this->assertSame([], array_values(array_diff($v4, array_keys($campos))));
+        // os_status_list (status mostrados na listagem de OS) virou a coluna
+        // "listar" de cada status (tabela os_status), configurada na tela de status.
+        $this->assertArrayNotHasKey('os_status_list', $campos);
         $this->assertArrayHasKey('app_tema_modo', $campos, 'O tema da v5 substitui o seletor de temas da v4.');
     }
 
@@ -58,20 +61,8 @@ final class ConfiguracoesTest extends MaposTestCase
         [, , $erros] = configuracaoDadosDoFormulario('geral', ['app_name' => '  ', 'per_page' => '7', 'app_tema_modo' => 'roxo', 'app_tema_cor' => 'rosa']);
         $this->assertSame(['app_name', 'per_page', 'app_tema_modo', 'app_tema_cor'], array_keys($erros));
 
-        [, , $erros] = configuracaoDadosDoFormulario('os', ['os_notification' => 'todos', 'os_status_list' => ['Inventado']]);
-        $this->assertSame('Marque ao menos um status.', $erros['os_status_list']);
-
         [, , $erros] = configuracaoDadosDoFormulario('email', ['EMAIL_PROTOCOL' => 'smtp', 'EMAIL_SMTP_CRYPTO' => 'tls', 'EMAIL_SMTP_PORT' => '58a']);
         $this->assertArrayHasKey('EMAIL_SMTP_PORT', $erros);
-    }
-
-    public function testStatusDaOsEmJson(): void
-    {
-        [$config, , $erros] = configuracaoDadosDoFormulario('os', ['os_notification' => 'cliente', 'os_status_list' => ['Faturado', 'Aberto', 'Hack']]);
-
-        $this->assertSame([], $erros);
-        $this->assertSame('["Aberto","Faturado"]', $config['os_status_list'], 'Na ordem do fluxo e só os status de OS.');
-        $this->assertSame(['Aberto', 'Faturado'], osStatusVisiveis($config['os_status_list']));
     }
 
     public function testSegredoEmBrancoMantemEJwtSoQuandoPedido(): void
@@ -100,8 +91,7 @@ final class ConfiguracoesTest extends MaposTestCase
         $this->assertSame('smtp.x', $valores['EMAIL_SMTP_HOST']);
         $this->assertSame(['definido' => false], configuracaoValores('email', null, [], [])['EMAIL_SMTP_PASS']);
 
-        $os = configuracaoValores('os', null, ['os_status_list' => '["Aberto"]', 'control_editos' => '1'], ['IMPRIMIR_ANEXOS' => 'true']);
-        $this->assertSame(['Aberto'], $os['os_status_list']);
+        $os = configuracaoValores('os', null, ['control_editos' => '1'], ['IMPRIMIR_ANEXOS' => 'true']);
         $this->assertTrue($os['control_editos']);
         $this->assertTrue($os['IMPRIMIR_ANEXOS']);
 

@@ -13,7 +13,7 @@ final class Venda
     {
         return self::$cache['venda'] ??= Schema::objeto([
             'id' => Schema::inteiro()->obrigatorio()->exemplo(15),
-            'status' => Schema::enum(OrdemDeServico::status())->obrigatorio(),
+            'status' => Schema::enum(array_keys(VENDA_STATUS_VARIANTES))->obrigatorio(),
             'cliente' => Cliente::referencia()->obrigatorio(),
             'vendedor' => Comuns::pessoa()->obrigatorio(),
             'data_venda' => Schema::data()->anulavel()->obrigatorio(),

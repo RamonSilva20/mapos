@@ -31,7 +31,10 @@ final class ClienteFichaTest extends MaposTestCase
         $this->assertSame(['label' => 'Sem status', 'variant' => 'neutral'], osStatusPill(null));
         // Nenhum status usa 'primary' (a cor de ação da marca); as cores por
         // status (#3044) são variantes próprias (azulescuro, roxo).
-        $this->assertNotContains('primary', OS_STATUS_VARIANTES);
+        $this->assertNotContains('primary', OS_STATUS_CORES);
+        $this->assertNotContains('primary', VENDA_STATUS_VARIANTES);
+        $this->assertSame(['label' => 'Pronta', 'variant' => 'info'], osStatusPill('Pronta', 'info'), 'Com a cor da linha (JOIN), sem busca.');
+        $this->assertSame('neutral', osStatusPill('Aberto', 'primary')['variant'], 'Cor fora da lista vira neutral.');
     }
 
     public function testVendaFaturadaDinheiroEData(): void
@@ -54,6 +57,7 @@ final class ClienteFichaTest extends MaposTestCase
             $this->db->query('INSERT INTO os (clientes_id, status) VALUES (?, ?)', [$cliente, 'Aberto']);
             $this->db->query('INSERT INTO vendas (clientes_id) VALUES (?)', [$cliente]);
         }
+        OsStatusTabela::converter($this->db);
 
         $model = $this->makeInstance(Clientes_model::class);
         $this->setPrivateProperty($model, 'db', $this->db);

@@ -320,8 +320,9 @@ class Financeiro_model extends CI_Model
     /**
      * Exclui o lançamento. Se ele é a fatura de uma venda ou de uma OS, o
      * vínculo cai antes (a chave estrangeira impediria a exclusão) e a venda
-     * ou a OS voltam a não faturadas, com status Finalizado; a mudança da OS
-     * entra no histórico dela. Tudo numa transação.
+     * ou a OS voltam a não faturadas, com status Finalizado (na OS, o primeiro
+     * status ativo da etapa finalizada); a mudança da OS entra no histórico
+     * dela. Tudo numa transação.
      */
     public function excluir(int $id, ?int $usuario): bool
     {
@@ -330,11 +331,18 @@ class Financeiro_model extends CI_Model
         $this->db->set('lancamentos_id', null)->set('faturado', 0)->set('status', 'Finalizado')
             ->where('lancamentos_id', $id)->update('vendas');
 
-        $faturadas = $this->db->select('idOs, status')->where('lancamento', $id)->get('os')->result();
-        foreach ($faturadas as $os) {
-            $this->osModel()->registrarStatus((int) $os->idOs, $os->status, 'Finalizado', $usuario);
+        $finalizado = osStatusDasEtapas('finalizada')[0]->id ?? osStatusInicialId();
+        foreach (osStatusDasEtapas('finalizada') as $s) {
+            if ($s->ativo) {
+                $finalizado = $s->id;
+                break;
+            }
         }
-        $this->db->set('lancamento', null)->set('faturado', 0)->set('status', 'Finalizado')
+        $faturadas = $this->db->select('idOs, status_id')->where('lancamento', $id)->get('os')->result();
+        foreach ($faturadas as $os) {
+            $this->osModel()->registrarStatus((int) $os->idOs, (int) $os->status_id, $finalizado, $usuario, 'fatura_excluida');
+        }
+        $this->db->set('lancamento', null)->set('faturado', 0)->set('status_id', $finalizado)
             ->where('lancamento', $id)->update('os');
 
         $this->db->where('idLancamentos', $id)->delete('lancamentos');

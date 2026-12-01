@@ -32,7 +32,7 @@ $observacoes = trim(strip_tags((string) $venda->observacoes_cliente)) !== '' ? o
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-3">
                 <h1 class="font-display text-heading-xl text-text"><?= e('Venda #' . $idVenda) ?></h1>
-                <?= component('pill-status', osStatusPill($venda->status)) ?>
+                <?= component('pill-status', vendaStatusPill($venda->status)) ?>
             </div>
             <p class="text-caption text-muted"><?= e('Compra de ' . dataBr($venda->dataVenda)) ?></p>
         </div>

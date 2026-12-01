@@ -6,13 +6,23 @@ if (! defined('BASEPATH')) {
 
 class Os extends MY_Controller
 {
-    /** Filtros da listagem, na query string (listagemFiltros()). */
-    public const FILTROS = [
-        'pesquisa' => 'texto',
-        'status' => ['andamento', 'orcamento', 'Orçamento', 'Negociação', 'Aberto', 'Aprovado', 'Em Andamento', 'Aguardando Peças', 'Finalizado', 'Faturado', 'Cancelado'],
-        'de' => 'texto',
-        'ate' => 'texto',
-    ];
+    /**
+     * Filtros da listagem, na query string (listagemFiltros()). status aceita
+     * um grupo do painel (andamento, orcamento), o id de um status ou o nome
+     * dele (links antigos, como ?status=Aberto).
+     *
+     * @return array<string, string|list<string>>
+     */
+    public static function filtros(): array
+    {
+        $status = array_keys(OS_STATUS_GRUPOS);
+        foreach (osStatusLista() as $s) {
+            $status[] = (string) $s->id;
+            $status[] = $s->nome;
+        }
+
+        return ['pesquisa' => 'texto', 'status' => $status, 'de' => 'texto', 'ate' => 'texto'];
+    }
 
     public function __construct()
     {
@@ -41,13 +51,12 @@ class Os extends MY_Controller
 
         $filtros = $this->filtrosDaListagem();
         $offset = (int) $this->uri->segment(3);
-        $statusVisiveis = osStatusVisiveis($this->data['configuration']['os_status_list'] ?? null);
+        $statusVisiveis = osStatusVisiveis();
         $total = $this->os_model->contar($filtros, $statusVisiveis);
 
         $this->data['filtros'] = $filtros;
         $this->data['total'] = $total;
-        $this->data['status_ocultos'] = ! isset($filtros['pesquisa']) && ! isset($filtros['status']) && $statusVisiveis !== null
-            && array_diff(array_keys(OS_STATUS_VARIANTES), $statusVisiveis) !== [];
+        $this->data['status_ocultos'] = ! isset($filtros['pesquisa']) && ! isset($filtros['status']) && $statusVisiveis !== null;
         $this->data['results'] = $this->os_model->listar($filtros, (int) $this->data['configuration']['per_page'], $offset, $statusVisiveis);
         $this->data['paginacao'] = $this->paginacao(site_url('os/gerenciar'), $total, $offset, null, $filtros);
         $this->data['pode'] = [
@@ -75,7 +84,7 @@ class Os extends MY_Controller
      */
     private function filtrosDaListagem(): array
     {
-        $filtros = listagemFiltros(self::FILTROS, $this->input->get());
+        $filtros = listagemFiltros(self::filtros(), $this->input->get());
 
         foreach (['de', 'ate'] as $data) {
             if (isset($filtros[$data])) {
@@ -149,7 +158,7 @@ class Os extends MY_Controller
             }
 
             if ($erros === []) {
-                [$dados, $erros] = osDadosDoFormulario($this->input->post());
+                [$dados, $erros] = osDadosDoFormulario($this->input->post(), $os !== null ? (int) $os->status_id : null);
             }
 
             if ($erros === []) {
@@ -194,7 +203,7 @@ class Os extends MY_Controller
             [
                 'tecnico' => (string) $this->session->userdata('nome_admin'),
                 'usuarios_id' => (string) $this->session->userdata('id_admin'),
-                'status' => 'Aberto',
+                'status_id' => (string) osStatusInicialId($this->data['configuration']['os_status_inicial'] ?? null),
                 'dataInicial' => date('Y-m-d'),
             ]
         );
@@ -218,7 +227,7 @@ class Os extends MY_Controller
             return null;
         }
 
-        $this->os_model->registrarStatus((int) $id, null, (string) $dados['status'], $this->usuarioLogado());
+        $this->os_model->registrarStatus((int) $id, null, (int) $dados['status_id'], $this->usuarioLogado());
 
         return (int) $id;
     }
@@ -231,19 +240,18 @@ class Os extends MY_Controller
     }
 
     /**
-     * Grava os dados da OS. Cancelar devolve os produtos ao estoque, e sair de
-     * Cancelado volta a debitá-los, como na v4.
+     * Grava os dados da OS. Entrar num status da etapa cancelada devolve os
+     * produtos ao estoque, e sair dela volta a debitá-los, como na v4.
      */
     private function salvarOs(object $os, array $dados): ?int
     {
         $idOs = (int) $os->idOs;
-        $antes = strtolower((string) $os->status);
-        $depois = strtolower((string) $dados['status']);
+        $estoque = osMudancaDeEstoque(osEtapa($os), osStatusPorId($dados['status_id'])?->etapa);
 
-        if ($depois === 'cancelado' && $antes !== 'cancelado') {
+        if ($estoque === '+') {
             $this->devolucaoEstoque($idOs);
         }
-        if ($antes === 'cancelado' && $depois !== 'cancelado') {
+        if ($estoque === '-') {
             $this->debitarEstoque($idOs);
         }
 
@@ -251,7 +259,7 @@ class Os extends MY_Controller
             return null;
         }
 
-        $this->os_model->registrarStatus($idOs, (string) $os->status, (string) $dados['status'], $this->usuarioLogado());
+        $this->os_model->registrarStatus($idOs, (int) $os->status_id, (int) $dados['status_id'], $this->usuarioLogado());
 
         return $idOs;
     }
@@ -391,10 +399,10 @@ class Os extends MY_Controller
                 'telefone' => $telefone,
                 'texto' => osTextoWhatsApp($configuracao['notifica_whats'] ?? '', $troca),
             ],
-            'garantia_ate' => osVencimentoGarantia($os->dataFinal, $os->garantia, $os->status),
+            'garantia_ate' => osVencimentoGarantia($os->dataFinal, $os->garantia, $os),
             'pode' => [
                 'editar' => $editavel,
-                'faturar' => $editavel && (int) $os->faturado === 0 && $os->status !== 'Cancelado',
+                'faturar' => $editavel && (int) $os->faturado === 0 && ! osCancelada($os),
                 'excluir' => $editavel && $this->permite('dOs'),
                 'cobrar' => $this->permite('aCobranca') && ! $cobrancas && $totais['total'] > 0,
                 'ver_cobranca' => $this->permite('vCobranca'),
@@ -734,7 +742,7 @@ class Os extends MY_Controller
         }
 
         //Verifica para poder fazer a devolução do produto para o estoque caso OS seja excluida.
-        if (strtolower($osStockRefund->status) != 'cancelado') {
+        if (! osCancelada($osStockRefund)) {
             $this->devolucaoEstoque($id);
         }
 
@@ -1328,7 +1336,7 @@ class Os extends MY_Controller
         }
 
         $idOs = (int) $os->idOs;
-        if ((int) $os->faturado === 1 || $os->status === 'Cancelado') {
+        if ((int) $os->faturado === 1 || osCancelada($os)) {
             $this->responderJson(422, ['result' => false, 'message' => 'Esta OS já foi faturada ou está cancelada.', 'erros' => ['_geral' => 'Esta OS já foi faturada ou está cancelada.']]);
 
             return;
@@ -1342,6 +1350,9 @@ class Os extends MY_Controller
 
             return;
         }
+
+        // Status configurado para o Faturar (na v5 e por padrão, Faturado).
+        $statusFaturado = osStatusFaturarId($this->data['configuration']['os_status_faturar'] ?? null);
 
         $this->db->trans_start();
 
@@ -1359,10 +1370,10 @@ class Os extends MY_Controller
             'valorTotal' => $totais['bruto'],
             'desconto' => $totais['desconto'],
             'valor_desconto' => $totais['total'],
-            'status' => 'Faturado',
+            'status_id' => $statusFaturado,
             'lancamento' => (int) $idLancamento,
         ], 'idOs', $idOs);
-        $this->os_model->registrarStatus($idOs, (string) $os->status, 'Faturado', $this->usuarioLogado());
+        $this->os_model->registrarStatus($idOs, (int) $os->status_id, $statusFaturado, $this->usuarioLogado(), 'faturamento');
 
         $this->db->trans_complete();
 

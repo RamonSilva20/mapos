@@ -68,8 +68,6 @@ if (! function_exists('configuracaoCampos')) {
      */
     function configuracaoCampos(string $aba): array
     {
-        $statusOs = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES));
-
         return match ($aba) {
             'geral' => [
                 'app_name' => ['destino' => 'config', 'tipo' => 'texto', 'rotulo' => 'Nome do sistema', 'obrigatorio' => true, 'max' => 100, 'ajuda' => 'Aparece no título das páginas e nos e-mails.'],
@@ -79,7 +77,6 @@ if (! function_exists('configuracaoCampos')) {
             ],
             'os' => [
                 'control_editos' => ['destino' => 'config', 'tipo' => 'sim_nao', 'rotulo' => 'Permitir editar OS faturada ou cancelada'],
-                'os_status_list' => ['destino' => 'config', 'tipo' => 'status', 'rotulo' => 'Status mostrados na listagem de OS', 'opcoes' => $statusOs, 'ajuda' => 'Sem filtro, a listagem mostra só estes. Os demais aparecem ao filtrar pelo status.'],
                 'control_2vias' => ['destino' => 'config', 'tipo' => 'sim_nao', 'rotulo' => 'Imprimir a OS em 2 vias'],
                 'IMPRIMIR_ANEXOS' => ['destino' => 'env', 'tipo' => 'bool_env', 'rotulo' => 'Imprimir os anexos (imagens) com a OS'],
                 'os_notification' => ['destino' => 'config', 'tipo' => 'opcao', 'rotulo' => 'Quem recebe o e-mail da OS', 'grupo' => 'Notificações', 'opcoes' => ['todos' => 'Todos (cliente, técnico e emitente)', 'cliente' => 'Só o cliente', 'tecnico' => 'Só o técnico', 'emitente' => 'Só o emitente', 'nenhum' => 'Ninguém']],
@@ -162,14 +159,6 @@ if (! function_exists('configuracaoDadosDoFormulario')) {
                         break;
                     }
                     $valor = $texto;
-                    break;
-                case 'status':
-                    $escolhidos = is_array($bruto) ? array_values(array_intersect(array_keys($campo['opcoes']), $bruto)) : [];
-                    if ($escolhidos === []) {
-                        $erros[$nome] = 'Marque ao menos um status.';
-                        break;
-                    }
-                    $valor = (string) json_encode($escolhidos, JSON_UNESCAPED_UNICODE);
                     break;
                 case 'numero':
                     if ($texto !== '' && (! ctype_digit($texto) || strlen($texto) > ($campo['max'] ?? 10))) {
@@ -290,9 +279,6 @@ if (! function_exists('configuracaoValores')) {
             $valores[$nome] = match ($campo['tipo']) {
                 'segredo' => ['definido' => (string) $atual !== ''],
                 'gerar_jwt' => false,
-                'status' => $post !== null
-                    ? array_values(array_intersect(array_keys($campo['opcoes']), is_array($post[$nome] ?? null) ? $post[$nome] : []))
-                    : (osStatusVisiveis($atual) ?? array_keys($campo['opcoes'])),
                 'bool_env' => $post !== null ? in_array($post[$nome] ?? null, ['1', 'on', 'true'], true) : filter_var($atual, FILTER_VALIDATE_BOOLEAN),
                 'sim_nao' => $post !== null ? in_array($post[$nome] ?? null, ['1', 'on'], true) : (string) $atual === '1',
                 'opcao' => $post !== null

@@ -79,7 +79,7 @@ final class VendasFormularioTest extends MaposTestCase
 
     public function testTodosOsStatusDaV4SaoAceitos(): void
     {
-        foreach (array_keys(OS_STATUS_VARIANTES) as $status) {
+        foreach (array_keys(VENDA_STATUS_VARIANTES) as $status) {
             [, $erros] = vendaDadosDoFormulario($this->postValido(['status' => $status]));
             $this->assertSame([], $erros, $status);
         }

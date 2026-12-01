@@ -13,6 +13,7 @@ final class BuscaGlobalTest extends MaposTestCase
         $this->db->query('CREATE TABLE servicos (idServicos INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT, preco REAL)');
         $this->db->query("INSERT INTO clientes (nomeCliente, documento, celular) VALUES ('Ana Souza', '123', '9999'), ('Bruno Lima', '456', '8888'), ('100% Real', '789', '7777')");
         $this->db->query("INSERT INTO os (clientes_id, status, descricaoProduto) VALUES (1, 'Aberto', 'Notebook Dell'), (2, 'Finalizado', 'Impressora')");
+        OsStatusTabela::converter($this->db);
         $this->db->query("INSERT INTO produtos (codDeBarra, descricao, precoVenda, estoque) VALUES ('789', 'Cabo HDMI', 25.9, 4)");
         $this->db->query("INSERT INTO servicos (nome, preco) VALUES ('Formatação', 120)");
 

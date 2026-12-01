@@ -5,7 +5,6 @@ namespace Libraries\Api\Modulos;
 use Libraries\Api\Http\HttpErro;
 use Libraries\Api\Http\Resposta;
 use Libraries\Api\Modulo;
-use Libraries\Api\Recursos\OrdemDeServico;
 use Libraries\Api\Recursos\Venda;
 use Libraries\Api\Roteamento\Rota;
 use Libraries\Api\Schema\Comuns;
@@ -24,7 +23,7 @@ final class Vendas extends Modulo
                 ->resumo('Lista as vendas')
                 ->consulta(Comuns::paginacaoConsulta([
                     'busca' => Schema::texto()->max(100)->descricao('Nome ou documento do cliente, ou número da venda.'),
-                    'status' => Schema::enum([...OrdemDeServico::status(), 'abertas'])->descricao('Um status, ou `abertas` (orçamento, negociação, aberto e aprovado).'),
+                    'status' => Schema::enum([...array_keys(VENDA_STATUS_VARIANTES), 'abertas'])->descricao('Um status, ou `abertas` (orçamento, negociação, aberto e aprovado).'),
                     'de' => Schema::data(),
                     'ate' => Schema::data(),
                     'cliente_id' => Schema::inteiro()->min(1),
@@ -94,7 +93,7 @@ final class Vendas extends Modulo
         return Schema::objeto([
             'cliente_id' => Schema::inteiro()->obrigatorio()->min(1),
             'vendedor_id' => Schema::inteiro()->min(1)->descricao('Sem vendedor, fica o usuário logado.'),
-            'status' => Schema::enum(OrdemDeServico::status())->padrao('Orçamento'),
+            'status' => Schema::enum(array_keys(VENDA_STATUS_VARIANTES))->padrao('Orçamento'),
             'data_venda' => Schema::data()->descricao('Padrão: hoje.'),
             'garantia_dias' => Schema::inteiro()->min(0)->max(9999)->anulavel(),
             'observacoes' => Schema::texto()->max(20000),

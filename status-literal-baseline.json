@@ -1,0 +1,12 @@
+{
+    "application/controllers/Vendas.php": 15,
+    "application/helpers/os_status_helper.php": 10,
+    "application/helpers/painel_helper.php": 10,
+    "application/helpers/status_helper.php": 9,
+    "application/libraries/Api/Modulos/Vendas.php": 5,
+    "application/libraries/Api/Modulos/VisaoGeral.php": 2,
+    "application/models/Financeiro_model.php": 1,
+    "application/models/Vendas_model.php": 2,
+    "application/views/vendas/imprimirVendaTermica.php": 6,
+    "application/views/vendas/visualizar.php": 3
+}

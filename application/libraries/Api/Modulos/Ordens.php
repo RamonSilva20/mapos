@@ -183,7 +183,7 @@ final class Ordens extends Modulo
         return Schema::objeto([
             'cliente_id' => Schema::inteiro()->obrigatorio()->min(1),
             'tecnico_id' => Schema::inteiro()->min(1)->descricao('Sem técnico, fica o usuário logado.'),
-            'status' => Schema::enum(OrdemDeServico::status())->padrao('Aberto'),
+            'status' => Schema::enum(OrdemDeServico::status())->descricao('Nome de um status ativo. Sem ele, vale o status de uma OS nova (Configurações).'),
             'data_inicial' => Schema::data()->descricao('Padrão: hoje.'),
             'data_final' => Schema::data()->obrigatorio(),
             'garantia_dias' => Schema::inteiro()->min(0)->max(9999)->anulavel(),
@@ -210,8 +210,7 @@ final class Ordens extends Modulo
                 $q->group_end();
             }
             if (($consulta['status'] ?? null) !== null) {
-                $grupo = painelGrupoStatus($consulta['status']);
-                $grupo !== null ? $q->where_in('os.status', $grupo) : $q->where('os.status', $consulta['status']);
+                osStatusFiltrar($q, (string) $consulta['status']);
             }
             if (($consulta['de'] ?? null) !== null) {
                 $q->where('os.dataInicial >=', $consulta['de']);
@@ -267,7 +266,7 @@ final class Ordens extends Modulo
 
         $id = $this->transacao(function () use ($dados): int {
             $id = $this->inserirLinha('os', $dados + ['faturado' => 0]);
-            $this->modelo()->registrarStatus($id, null, (string) $dados['status'], $this->ctx->titular()->id);
+            $this->modelo()->registrarStatus($id, null, (int) $dados['status_id'], $this->ctx->titular()->id, 'api');
 
             return $id;
         });
@@ -282,20 +281,19 @@ final class Ordens extends Modulo
         $os = $this->osEditavel();
         $id = (int) $os->idOs;
         [$entrada] = $this->ctx->corpoParcial(self::paraEntrada($os));
-        $dados = $this->paraBanco($entrada);
+        $dados = $this->paraBanco($entrada, (int) $os->status_id);
 
         $this->transacao(function () use ($os, $id, $dados): void {
-            $antes = strtolower((string) $os->status);
-            $depois = strtolower((string) $dados['status']);
+            $estoque = osMudancaDeEstoque(osEtapa($os), osStatusPorId($dados['status_id'])?->etapa);
             $comercial = new Comercial($this->ctx);
-            if ($depois === 'cancelado' && $antes !== 'cancelado') {
+            if ($estoque === '+') {
                 $comercial->movimentarEstoque($this->modelo()->getProdutos($id), '+', 'Motivo: Cancelamento da OS ' . $id);
             }
-            if ($antes === 'cancelado' && $depois !== 'cancelado') {
+            if ($estoque === '-') {
                 $comercial->movimentarEstoque($this->modelo()->getProdutos($id), '-', 'Motivo: OS ' . $id . ' saiu de Cancelado', false);
             }
             $this->atualizarLinha('os', 'idOs', $id, $dados);
-            $this->modelo()->registrarStatus($id, (string) $os->status, (string) $dados['status'], $this->ctx->titular()->id);
+            $this->modelo()->registrarStatus($id, (int) $os->status_id, (int) $dados['status_id'], $this->ctx->titular()->id, 'api');
         });
         $this->ctx->auditar('Alterou uma OS. ID: ' . $id);
         $this->notificar($id, 'Ordem de Serviço - Editada');
@@ -452,7 +450,7 @@ final class Ordens extends Modulo
     {
         $os = $this->osEditavel();
         $id = (int) $os->idOs;
-        if ((int) $os->faturado === 1 || $os->status === 'Cancelado') {
+        if ((int) $os->faturado === 1 || osCancelada($os)) {
             throw HttpErro::regraDeNegocio('Esta OS já foi faturada ou está cancelada.', 'ja_faturada');
         }
 
@@ -465,17 +463,18 @@ final class Ordens extends Modulo
             throw HttpErro::validacao(Comercial::errosDaFatura($erros));
         }
 
-        $this->transacao(function () use ($lancamento, $totais, $os, $id): void {
+        $statusFaturado = osStatusFaturarId($this->ctx->configuracao('os_status_faturar'));
+        $this->transacao(function () use ($lancamento, $totais, $os, $id, $statusFaturado): void {
             $idLancamento = $this->inserirLinha('lancamentos', $lancamento);
             $this->atualizarLinha('os', 'idOs', $id, [
                 'faturado' => 1,
                 'valorTotal' => $totais['bruto'],
                 'desconto' => $totais['desconto'],
                 'valor_desconto' => $totais['total'],
-                'status' => 'Faturado',
+                'status_id' => $statusFaturado,
                 'lancamento' => $idLancamento,
             ]);
-            $this->modelo()->registrarStatus($id, (string) $os->status, 'Faturado', $this->ctx->titular()->id);
+            $this->modelo()->registrarStatus($id, (int) $os->status_id, $statusFaturado, $this->ctx->titular()->id, 'faturamento');
         });
         $this->ctx->auditar('Faturou uma OS. ID: ' . $id);
 
@@ -742,9 +741,17 @@ final class Ordens extends Modulo
         ];
     }
 
-    private function paraBanco(array $entrada): array
+    private function paraBanco(array $entrada, ?int $statusAtual = null): array
     {
         $erros = [];
+        // Pelo nome; sem ele, o status de uma OS nova. Só um status ativo, ou o
+        // atual da OS (mesmo inativo) para não forçar a troca.
+        $status = ($entrada['status'] ?? null) !== null
+            ? osStatusPorNome((string) $entrada['status'])
+            : osStatusPorId(osStatusInicialId($this->ctx->configuracao('os_status_inicial')));
+        if ($status === null || (! $status->ativo && $status->id !== $statusAtual)) {
+            $erros['status'] = 'Escolha um status ativo.';
+        }
         if (! $this->db->where('idClientes', $entrada['cliente_id'])->count_all_results('clientes')) {
             $erros['cliente_id'] = 'Cliente não encontrado.';
         }
@@ -764,7 +771,7 @@ final class Ordens extends Modulo
         return [
             'clientes_id' => (int) $entrada['cliente_id'],
             'usuarios_id' => (int) $entrada['tecnico_id'],
-            'status' => (string) ($entrada['status'] ?? 'Aberto'),
+            'status_id' => (int) $status->id,
             'dataInicial' => $entrada['data_inicial'],
             'dataFinal' => $entrada['data_final'],
             'garantia' => ($entrada['garantia_dias'] ?? null) === null ? '' : (string) $entrada['garantia_dias'],

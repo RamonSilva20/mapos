@@ -31,7 +31,7 @@ final class ApiModulosSegurancaTest extends MaposTestCase
     {
         $ana = $this->api->cliente('Ana', 'ana@x.com');
         $bruno = $this->api->cliente('Bruno', 'bruno@x.com');
-        $this->db->insert('os', ['clientes_id' => $bruno, 'usuarios_id' => 1, 'status' => 'Aberto', 'dataInicial' => '2026-11-01']);
+        $this->db->insert('os', ['clientes_id' => $bruno, 'usuarios_id' => 1, 'status_id' => OsStatusTabela::id('Aberto'), 'dataInicial' => '2026-11-01']);
         $osDoBruno = (int) $this->db->insert_id();
         $this->db->insert('vendas', ['clientes_id' => $bruno, 'usuarios_id' => 1, 'status' => 'Aberto', 'dataVenda' => '2026-11-01']);
         $vendaDoBruno = (int) $this->db->insert_id();
@@ -57,9 +57,9 @@ final class ApiModulosSegurancaTest extends MaposTestCase
         $ana = $this->api->cliente('Ana', 'ana@x.com');
         $this->db->insert('usuarios', ['nome' => 'Técnico', 'situacao' => 1, 'email' => 't@x.com']);
         $tecnico = (int) $this->db->insert_id();
-        $this->db->insert('os', ['clientes_id' => $ana, 'usuarios_id' => $tecnico, 'status' => 'Aberto', 'dataInicial' => '2026-11-01', 'observacoes' => 'Visível ao cliente', 'laudoTecnico' => 'Tela trocada']);
+        $this->db->insert('os', ['clientes_id' => $ana, 'usuarios_id' => $tecnico, 'status_id' => OsStatusTabela::id('Aberto'), 'dataInicial' => '2026-11-01', 'observacoes' => 'Visível ao cliente', 'laudoTecnico' => 'Tela trocada']);
         $os = (int) $this->db->insert_id();
-        $this->db->insert('os_historico', ['os_id' => $os, 'status_anterior' => 'Orçamento', 'status_novo' => 'Aberto', 'usuarios_id' => $tecnico, 'data_hora' => '2026-11-01 10:00:00']);
+        $this->db->insert('os_historico', ['os_id' => $os, 'status_anterior_id' => OsStatusTabela::id('Orçamento'), 'status_novo_id' => OsStatusTabela::id('Aberto'), 'usuarios_id' => $tecnico, 'data_hora' => '2026-11-01 10:00:00']);
         $this->db->insert('anotacoes_os', ['os_id' => $os, 'anotacao' => 'Cliente difícil', 'data_hora' => '2026-11-01 10:00:00']);
         $this->db->insert('vendas', ['clientes_id' => $ana, 'usuarios_id' => $tecnico, 'status' => 'Aberto', 'dataVenda' => '2026-11-01', 'observacoes' => 'Margem baixa', 'observacoes_cliente' => 'Obrigado!']);
         $venda = (int) $this->db->insert_id();
@@ -117,7 +117,7 @@ final class ApiModulosSegurancaTest extends MaposTestCase
 
     private function os(string $status = 'Aberto', int $faturado = 0): int
     {
-        $this->db->insert('os', ['clientes_id' => 1, 'usuarios_id' => 1, 'status' => $status, 'faturado' => $faturado, 'dataInicial' => '2026-11-01', 'dataFinal' => '2026-11-10', 'descricaoProduto' => 'Celular']);
+        $this->db->insert('os', ['clientes_id' => 1, 'usuarios_id' => 1, 'status_id' => OsStatusTabela::id($status), 'faturado' => $faturado, 'dataInicial' => '2026-11-01', 'dataFinal' => '2026-11-10', 'descricaoProduto' => 'Celular']);
 
         return (int) $this->db->insert_id();
     }
@@ -169,7 +169,7 @@ final class ApiModulosSegurancaTest extends MaposTestCase
         $os = $this->os();
 
         $this->assertSame(403, $this->api->chamar('PATCH', "/os/{$os}", $token, ['status' => 'Cancelado'])->status);
-        $this->assertSame('Aberto', $this->db->where('idOs', $os)->get('os')->row()->status);
+        $this->assertSame(OsStatusTabela::id('Aberto'), (int) $this->db->where('idOs', $os)->get('os')->row()->status_id);
     }
 
     public function testIncluirProdutoSemSaldoERecusado(): void
@@ -303,5 +303,49 @@ final class ApiModulosSegurancaTest extends MaposTestCase
         $ids = array_column($resposta->corpo['data'], 'id');
         $this->assertNotContains(1, $ids);
         $this->assertStringEndsWith('/index.php/api/v2/lancamentos/' . $ids[0], $resposta->cabecalhos['Location'], 'Location com o index.php da instalação.');
+    }
+
+    // --- Status configuráveis ---------------------------------------------
+
+    public function testStatusRenomeadoMantemARegraDaEtapa(): void
+    {
+        $this->api->cliente('Ana', 'ana@x.com');
+        $token = $this->api->tokenDeUsuario(['vOs', 'eOs']);
+        $this->db->where('id', OsStatusTabela::id('Cancelado'))->update('os_status', ['nome' => 'Desistência']);
+        osStatusDefinir($this->db->order_by('ordem')->get('os_status')->result());
+        try {
+            $os = $this->os();
+            $produto = $this->produto(5);
+            $this->db->insert('produtos_os', ['os_id' => $os, 'produtos_id' => $produto, 'quantidade' => 2, 'preco' => 100, 'subTotal' => 200]);
+
+            $resposta = $this->api->chamar('PATCH', "/os/{$os}", $token, ['status' => 'Desistência']);
+
+            $this->assertSame(200, $resposta->status, json_encode($resposta->corpo));
+            $this->assertSame('Desistência', $resposta->corpo['data']['status']);
+            $this->assertSame(7, $this->estoque($produto), 'Entrar no status da etapa cancelada devolve o estoque, com outro nome.');
+            $this->assertSame(403, $this->api->chamar('POST', "/os/{$os}/produtos", $token, ['produto_id' => $produto])->status, 'E a OS fica fechada.');
+            $this->assertSame('api', $this->db->order_by('idHistorico', 'DESC')->get('os_historico')->row()->origem);
+        } finally {
+            osStatusDefinir(null);
+        }
+    }
+
+    public function testStatusInativoNaoEntraEOsNovaNasceNoStatusInicial(): void
+    {
+        $this->api->cliente('Ana', 'ana@x.com');
+        $token = $this->api->tokenDeUsuario(['vOs', 'aOs', 'eOs']);
+        $this->db->where('nome', 'Aprovado')->update('os_status', ['ativo' => 0]);
+        osStatusDefinir($this->db->order_by('ordem')->get('os_status')->result());
+        try {
+            $criada = $this->api->chamar('POST', '/os', $token, ['cliente_id' => 1, 'data_final' => '2026-12-31', 'descricao_produto' => 'Celular']);
+            $this->assertSame(201, $criada->status, json_encode($criada->corpo));
+            $this->assertSame('Aberto', $criada->corpo['data']['status'], 'Sem status, o status de uma OS nova.');
+
+            $recusada = $this->api->chamar('PATCH', '/os/' . $criada->corpo['data']['id'], $token, ['status' => 'Aprovado']);
+            $this->assertSame(422, $recusada->status);
+            $this->assertArrayHasKey('status', $recusada->corpo['erros']);
+        } finally {
+            osStatusDefinir(null);
+        }
     }
 }

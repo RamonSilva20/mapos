@@ -149,7 +149,7 @@ final class VendasListagemTest extends MaposTestCase
 
     public function testFiltrosDaListagemSaoOsStatusDeOs(): void
     {
-        $this->assertSame(['abertas', ...array_keys(OS_STATUS_VARIANTES)], Vendas::FILTROS['status']);
+        $this->assertSame(['abertas', ...array_keys(VENDA_STATUS_VARIANTES)], Vendas::FILTROS['status']);
         $this->assertSame(['pesquisa', 'status', 'de', 'ate'], array_keys(Vendas::FILTROS));
     }
 
@@ -242,7 +242,7 @@ final class VendasListagemTest extends MaposTestCase
 
         $view = (string) file_get_contents(APPPATH . 'views/vendas/vendas.php');
         $this->assertStringContainsString("component('modal-confirm'", $view);
-        $this->assertStringContainsString('osStatusPill(', $view);
+        $this->assertStringContainsString('vendaStatusPill(', $view);
         $this->assertStringNotContainsString('<script', $view);
         $this->assertStringNotContainsString('bx-', $view);
     }

@@ -22,7 +22,7 @@ final class OsFormularioTest extends MaposTestCase
         'clientes_id' => '3',
         'tecnico' => 'Técnico',
         'usuarios_id' => '1',
-        'status' => 'Aberto',
+        'status_id' => '3',
         'dataInicial' => '2026-10-08',
         'dataFinal' => '2026-10-15',
         'garantia' => '90',
@@ -71,11 +71,11 @@ final class OsFormularioTest extends MaposTestCase
 
     public function testIdsDosAutocompletesStatusEGarantia(): void
     {
-        [, $erros] = osDadosDoFormulario(['clientes_id' => '', 'usuarios_id' => 'abc', 'status' => 'Inventado', 'garantia' => '-1'] + self::POST);
+        [, $erros] = osDadosDoFormulario(['clientes_id' => '', 'usuarios_id' => 'abc', 'status_id' => '99', 'garantia' => '-1'] + self::POST);
 
         $this->assertSame('Escolha um cliente da lista.', $erros['cliente']);
         $this->assertSame('Escolha um técnico da lista.', $erros['tecnico']);
-        $this->assertSame('Escolha um status da lista.', $erros['status']);
+        $this->assertSame('Escolha um status da lista.', $erros['status_id']);
         $this->assertArrayHasKey('garantia', $erros);
 
         // Termo digitado sem escolher da lista.
@@ -133,7 +133,7 @@ final class OsFormularioTest extends MaposTestCase
     public function testValoresDaTela(): void
     {
         $os = (object) [
-            'nomeCliente' => 'Ana', 'clientes_id' => 3, 'nome' => 'Técnico', 'usuarios_id' => 1, 'status' => 'Aprovado',
+            'nomeCliente' => 'Ana', 'clientes_id' => 3, 'nome' => 'Técnico', 'usuarios_id' => 1, 'status_id' => 4,
             'dataInicial' => '2026-10-01', 'dataFinal' => '0000-00-00', 'garantia' => '30', 'refGarantia' => 'Termo A', 'garantias_id' => 2,
             'descricaoProduto' => '<p>Celular</p>', 'defeito' => null, 'observacoes' => '', 'laudoTecnico' => 'Ok<br>\nTrocado',
         ];
@@ -153,10 +153,10 @@ final class OsFormularioTest extends MaposTestCase
         $this->assertSame('Bia', $reenvio['cliente']);
         $this->assertSame('', $reenvio['clientes_id']);
         $this->assertSame('', $reenvio['descricaoProduto']);
-        $this->assertSame('', $reenvio['status']);
+        $this->assertSame('', $reenvio['status_id']);
 
-        $nova = osValoresDoFormulario(null, null, ['status' => 'Aberto', 'tecnico' => 'Eu', 'usuarios_id' => '7']);
-        $this->assertSame('Aberto', $nova['status']);
+        $nova = osValoresDoFormulario(null, null, ['status_id' => '3', 'tecnico' => 'Eu', 'usuarios_id' => '7']);
+        $this->assertSame('3', $nova['status_id']);
         $this->assertSame('Eu', $nova['tecnico']);
         $this->assertSame('', $nova['cliente']);
     }
@@ -182,7 +182,7 @@ final class OsFormularioTest extends MaposTestCase
                 return true;
             }
 
-            public function registrarStatus($idOs, $anterior, $novo, $usuario)
+            public function registrarStatus($idOs, $anterior, $novo, $usuario, $origem = 'painel')
             {
                 $this->registro->historico[] = [$idOs, $anterior, $novo, $usuario];
             }
@@ -228,26 +228,27 @@ final class OsFormularioTest extends MaposTestCase
         };
         $controller->data = ['configuration' => ['control_estoque' => '1']];
 
-        return [$controller, (object) ['idOs' => 12, 'status' => $statusAtual], $registro];
+        return [$controller, (object) ['idOs' => 12, 'status_id' => OsStatusTabela::id($statusAtual), 'status' => $statusAtual], $registro];
     }
 
     public function testCancelarDevolveEstoqueEReabrirDebita(): void
     {
         $produtos = [(object) ['produtos_id' => 5, 'quantidade' => 2]];
 
+        $id = [OsStatusTabela::class, 'id'];
         [$controller, $os, $registro] = $this->controllerComFakes('Aberto', $produtos);
-        $this->assertSame(12, $this->invokeMethod($controller, 'salvarOs', [$os, ['status' => 'Cancelado']]));
+        $this->assertSame(12, $this->invokeMethod($controller, 'salvarOs', [$os, ['status_id' => $id('Cancelado')]]));
         $this->assertSame([[5, 2, '+']], $registro->estoque);
-        $this->assertSame(['os', ['status' => 'Cancelado'], 'idOs', 12], $registro->edit);
+        $this->assertSame(['os', ['status_id' => $id('Cancelado')], 'idOs', 12], $registro->edit);
         // A mudança de status entra no histórico, com quem mudou.
-        $this->assertSame([[12, 'Aberto', 'Cancelado', 7]], $registro->historico);
+        $this->assertSame([[12, $id('Aberto'), $id('Cancelado'), 7]], $registro->historico);
 
         [$controller, $os, $registro] = $this->controllerComFakes('Cancelado', $produtos);
-        $this->invokeMethod($controller, 'salvarOs', [$os, ['status' => 'Aberto']]);
+        $this->invokeMethod($controller, 'salvarOs', [$os, ['status_id' => $id('Aberto')]]);
         $this->assertSame([[5, 2, '-']], $registro->estoque);
 
         [$controller, $os, $registro] = $this->controllerComFakes('Aberto', $produtos);
-        $this->invokeMethod($controller, 'salvarOs', [$os, ['status' => 'Finalizado']]);
+        $this->invokeMethod($controller, 'salvarOs', [$os, ['status_id' => $id('Finalizado')]]);
         $this->assertSame([], $registro->estoque, 'Sem cancelamento, o estoque não muda.');
     }
 
@@ -311,7 +312,7 @@ final class OsFormularioTest extends MaposTestCase
         $this->assertNotEmpty($formulario);
         $this->assertStringContainsString('isEditable((int) $os->idOs)', $editar[0]);
         $this->assertStringContainsString("\$this->validarFormulario('os')", $formulario[0]);
-        $this->assertStringContainsString('osDadosDoFormulario($this->input->post())', $formulario[0]);
+        $this->assertStringContainsString('osDadosDoFormulario($this->input->post(), $os !== null ? (int) $os->status_id : null)', $formulario[0]);
         $this->assertStringNotContainsString("post('idOs')", $editar[0] . $formulario[0]);
     }
 

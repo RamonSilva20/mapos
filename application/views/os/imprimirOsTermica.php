@@ -86,7 +86,7 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                             <td colspan="5"><b>Observações: </b><?php echo printSafeHtml($result->observacoes) ?></td>
                         </tr>
                     <?php } ?>
-                    <?php if ($result->status != 'Aberto') { ?>
+                    <?php if ((int) $result->status_id !== osStatusInicialId($this->data['configuration']['os_status_inicial'] ?? null)) { ?>
                         <?php if ($result->laudoTecnico != null) { ?>
                             <tr>
                                 <td colspan="5"><b>Laudo Técnico: </b><?php echo printSafeHtml($result->laudoTecnico) ?></td>
@@ -179,7 +179,7 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                 } ?>
                         </td>
                     </tr>
-                    <?php if ($result->status == 'Finalizado' || $result->status == 'Orçamento') { ?>
+                    <?php if (in_array(osEtapa($result), ['finalizada', 'orcamento'], true)) { ?>
                         <?php if ($qrCode) : ?>
                             <tr>
                                 <td colspan="5" class="text-center">
@@ -278,7 +278,7 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                             <td colspan="5"><b>Observações: </b><?php echo printSafeHtml($result->observacoes) ?></td>
                         </tr>
                     <?php } ?>
-                    <?php if ($result->status != 'Aberto') { ?>
+                    <?php if ((int) $result->status_id !== osStatusInicialId($this->data['configuration']['os_status_inicial'] ?? null)) { ?>
                         <?php if ($result->laudoTecnico != null) { ?>
                             <tr>
                                 <td colspan="5"><b>Laudo Técnico: </b><?php echo printSafeHtml($result->laudoTecnico) ?></td>
@@ -371,7 +371,7 @@ if (!empty($result->cidade) || !empty($result->estado) || !empty($result->cep)) 
                 } ?>
                         </td>
                     </tr>
-                    <?php if ($result->status == 'Finalizado' || $result->status == 'Orçamento') { ?>
+                    <?php if (in_array(osEtapa($result), ['finalizada', 'orcamento'], true)) { ?>
                         <?php if ($qrCode) : ?>
                             <tr>
                                 <td colspan="5" class="text-center">

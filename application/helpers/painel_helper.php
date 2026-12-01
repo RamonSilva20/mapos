@@ -4,24 +4,14 @@
  * Regras do painel inicial (#2847), em funções puras para serem testadas sem
  * banco nem sessão.
  */
-if (! defined('PAINEL_OS_ANDAMENTO')) {
-    // OS que ainda estão com a oficina (o card "OS em andamento" e a lista).
-    define('PAINEL_OS_ANDAMENTO', ['Aberto', 'Aprovado', 'Em Andamento', 'Aguardando Peças']);
-}
-
-if (! defined('PAINEL_OS_ORCAMENTO')) {
-    // OS esperando o cliente aprovar.
-    define('PAINEL_OS_ORCAMENTO', ['Orçamento', 'Negociação']);
+if (! defined('PAINEL_OS_ETAPAS_ABAS')) {
+    // Etapas cujos status (ativos) viram abas na seção de OS do painel (#3036).
+    define('PAINEL_OS_ETAPAS_ABAS', ['aberta', 'em_andamento', 'aguardando', 'finalizada']);
 }
 
 if (! defined('PAINEL_VENDAS_ABERTAS')) {
     // Vendas que ainda não foram faturadas, finalizadas nem canceladas.
     define('PAINEL_VENDAS_ABERTAS', ['Orçamento', 'Negociação', 'Aberto', 'Aprovado', 'Em Andamento', 'Aguardando Peças']);
-}
-
-if (! defined('PAINEL_OS_ABAS')) {
-    // Status mostrados como abas na seção de OS do painel (#3036), nesta ordem.
-    define('PAINEL_OS_ABAS', ['Aberto', 'Aprovado', 'Em Andamento', 'Aguardando Peças', 'Finalizado']);
 }
 
 if (! defined('PAINEL_VENDAS_ABAS')) {
@@ -30,12 +20,57 @@ if (! defined('PAINEL_VENDAS_ABAS')) {
 }
 
 if (! defined('PAINEL_GRUPOS_STATUS')) {
-    // Valores de ?status= das listagens que reúnem vários status (os cards do painel apontam para eles, #3037).
+    // Valores de ?status= da listagem de vendas que reúnem vários status (o
+    // card do painel aponta para ele, #3037). Os grupos de OS são por etapa
+    // (OS_STATUS_GRUPOS, os_status_helper.php).
     define('PAINEL_GRUPOS_STATUS', [
-        'andamento' => PAINEL_OS_ANDAMENTO,
-        'orcamento' => PAINEL_OS_ORCAMENTO,
         'abertas' => PAINEL_VENDAS_ABERTAS,
     ]);
+}
+
+if (! function_exists('painelOsStatusDoGrupo')) {
+    /**
+     * Nomes dos status de um grupo de OS (andamento, orcamento), na ordem.
+     *
+     * @return list<string>
+     */
+    function painelOsStatusDoGrupo(string $grupo): array
+    {
+        return array_map(static fn (object $s): string => $s->nome, osStatusDasEtapas(...(OS_STATUS_GRUPOS[$grupo] ?? [])));
+    }
+}
+
+if (! function_exists('painelOsAbas')) {
+    /**
+     * Status das abas da seção de OS do painel: os ativos das etapas de
+     * PAINEL_OS_ETAPAS_ABAS, na ordem configurada.
+     *
+     * @return list<string>
+     */
+    function painelOsAbas(): array
+    {
+        $abas = [];
+        foreach (osStatusDasEtapas(...PAINEL_OS_ETAPAS_ABAS) as $s) {
+            if ($s->ativo) {
+                $abas[] = $s->nome;
+            }
+        }
+
+        return $abas;
+    }
+}
+
+if (! function_exists('painelOsCores')) {
+    /** @return array<string, string> nome do status => cor (pill-status) */
+    function painelOsCores(): array
+    {
+        $cores = [];
+        foreach (osStatusLista() as $s) {
+            $cores[$s->nome] = $s->cor;
+        }
+
+        return $cores;
+    }
 }
 
 if (! defined('PAINEL_MESES')) {
@@ -125,9 +160,9 @@ if (! function_exists('painelBalanco')) {
 
 if (! function_exists('painelOsPorStatus')) {
     /**
-     * Fatias do gráfico de OS por status, na ordem do fluxo da OS
-     * (OS_STATUS_VARIANTES), só com os status que têm OS. Status fora da lista
-     * vai no fim, em neutral.
+     * Fatias do gráfico de OS por status, na ordem configurada dos status
+     * (osStatusLista), só com os status que têm OS. Status fora da lista vai no
+     * fim, em neutral.
      *
      * O valor por status (#3037), quando informado, entra em cada fatia para o
      * modo R$ do gráfico; sem ele, a fatia só tem a quantidade (valor 0).
@@ -138,15 +173,16 @@ if (! function_exists('painelOsPorStatus')) {
      */
     function painelOsPorStatus(array $porStatus, array $valores = []): array
     {
+        $cores = painelOsCores();
         $fatias = [];
-        foreach (OS_STATUS_VARIANTES as $status => $variante) {
+        foreach ($cores as $status => $variante) {
             if ((int) ($porStatus[$status] ?? 0) > 0) {
-                $fatias[] = ['status' => $status, 'total' => (int) $porStatus[$status], 'valor' => round((float) ($valores[$status] ?? 0), 2), 'variante' => $variante];
+                $fatias[] = ['status' => (string) $status, 'total' => (int) $porStatus[$status], 'valor' => round((float) ($valores[$status] ?? 0), 2), 'variante' => $variante];
             }
         }
 
         foreach ($porStatus as $status => $total) {
-            if (! array_key_exists($status, OS_STATUS_VARIANTES) && (int) $total > 0) {
+            if (! array_key_exists($status, $cores) && (int) $total > 0) {
                 $fatias[] = ['status' => (string) $status !== '' ? (string) $status : 'Sem status', 'total' => (int) $total, 'valor' => round((float) ($valores[$status] ?? 0), 2), 'variante' => 'neutral'];
             }
         }
@@ -157,18 +193,20 @@ if (! function_exists('painelOsPorStatus')) {
 
 if (! function_exists('painelAbasStatus')) {
     /**
-     * Subconjunto de OS_STATUS_VARIANTES (status => variante) na ordem de
-     * $status, para montar só as abas escolhidas das seções de OS/Vendas do
-     * painel (#3036). Status fora de OS_STATUS_VARIANTES vai em neutral.
+     * status => variante na ordem de $status, para montar só as abas
+     * escolhidas das seções de OS/Vendas do painel (#3036). $cores é
+     * painelOsCores() nas OS e VENDA_STATUS_VARIANTES nas vendas; status fora
+     * dele vai em neutral.
      *
-     * @param  list<string>  $status
+     * @param  list<string>           $status
+     * @param  array<string, string>  $cores
      * @return array<string, string>
      */
-    function painelAbasStatus(array $status): array
+    function painelAbasStatus(array $status, array $cores): array
     {
         $variantes = [];
         foreach ($status as $s) {
-            $variantes[$s] = OS_STATUS_VARIANTES[$s] ?? 'neutral';
+            $variantes[$s] = $cores[$s] ?? 'neutral';
         }
 
         return $variantes;

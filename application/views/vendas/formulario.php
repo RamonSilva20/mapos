@@ -53,7 +53,7 @@ $texto = static fn (string $nome, string $label, ?string $ajuda = null) => [
         : $ajuda,
 ];
 
-$statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES));
+$statusOpcoes = array_combine(array_keys(VENDA_STATUS_VARIANTES), array_keys(VENDA_STATUS_VARIANTES));
 ?>
 <div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('vendas/formulario') ?>>
     <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -61,7 +61,7 @@ $statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STA
             <div class="flex flex-wrap items-center gap-3">
                 <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar venda #' . $venda->idVendas : 'Nova venda') ?></h1>
                 <?php if ($editando) { ?>
-                    <?= component('pill-status', osStatusPill($venda->status)) ?>
+                    <?= component('pill-status', vendaStatusPill($venda->status)) ?>
                 <?php } ?>
             </div>
             <p class="text-caption text-muted"><?= e($editando ? $venda->nomeCliente : 'Os produtos são adicionados depois de criar a venda.') ?></p>

@@ -20,8 +20,9 @@ final class FinanceiroListagemTest extends MaposTestCase
             data_pagamento TEXT, baixado INTEGER DEFAULT 0, cliente_fornecedor TEXT, forma_pgto TEXT, tipo TEXT, clientes_id INTEGER, observacoes TEXT, usuarios_id INTEGER,
             desconto REAL DEFAULT 0, valor_desconto REAL DEFAULT 0, tipo_desconto TEXT)');
         $this->db->query('CREATE TABLE vendas (idVendas INTEGER PRIMARY KEY AUTOINCREMENT, lancamentos_id INTEGER, faturado INTEGER, status TEXT)');
-        $this->db->query('CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, lancamento INTEGER, faturado INTEGER, status TEXT)');
-        $this->db->query('CREATE TABLE os_historico (idHistorico INTEGER PRIMARY KEY AUTOINCREMENT, os_id INTEGER, status_anterior TEXT, status_novo TEXT, usuarios_id INTEGER, data_hora TEXT)');
+        $this->db->query('CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, lancamento INTEGER, faturado INTEGER, status_id INTEGER)');
+        OsStatusTabela::criar($this->db);
+        $this->db->query('CREATE TABLE os_historico (idHistorico INTEGER PRIMARY KEY AUTOINCREMENT, os_id INTEGER, status_anterior_id INTEGER, status_novo_id INTEGER, usuarios_id INTEGER, data_hora TEXT, origem TEXT)');
 
         $this->db->query("INSERT INTO clientes (nomeCliente, documento, celular) VALUES ('Ana Souza', '111.111.111-11', '11999998888'), ('Bruno Lima', '222', '')");
         $this->db->query("INSERT INTO usuarios (nome) VALUES ('Maria')");
@@ -263,7 +264,8 @@ final class FinanceiroListagemTest extends MaposTestCase
     {
         $model = $this->model();
         $this->db->query("INSERT INTO vendas (lancamentos_id, faturado, status) VALUES (1, 1, 'Faturado'), (4, 1, 'Faturado')");
-        $this->db->query("INSERT INTO os (lancamento, faturado, status) VALUES (1, 1, 'Faturado'), (4, 1, 'Faturado')");
+        $faturado = OsStatusTabela::id('Faturado');
+        $this->db->query('INSERT INTO os (lancamento, faturado, status_id) VALUES (1, 1, ?), (4, 1, ?)', [$faturado, $faturado]);
 
         $this->assertTrue($model->excluir(1, 9));
 
@@ -275,18 +277,19 @@ final class FinanceiroListagemTest extends MaposTestCase
         $os = $this->db->query('SELECT * FROM os WHERE idOs = 1')->row();
         $this->assertNull($os->lancamento);
         $this->assertSame(0, (int) $os->faturado);
-        $this->assertSame('Finalizado', $os->status);
+        $this->assertSame(OsStatusTabela::id('Finalizado'), (int) $os->status_id);
 
         $historico = $this->db->query('SELECT * FROM os_historico')->result();
         $this->assertCount(1, $historico);
         $this->assertSame(1, (int) $historico[0]->os_id);
-        $this->assertSame('Faturado', $historico[0]->status_anterior);
-        $this->assertSame('Finalizado', $historico[0]->status_novo);
+        $this->assertSame($faturado, (int) $historico[0]->status_anterior_id);
+        $this->assertSame(OsStatusTabela::id('Finalizado'), (int) $historico[0]->status_novo_id);
+        $this->assertSame('fatura_excluida', $historico[0]->origem);
         $this->assertSame(9, (int) $historico[0]->usuarios_id);
 
         // A venda e a OS ligadas a outro lançamento não mudam.
         $this->assertSame(4, (int) $this->db->query('SELECT lancamentos_id FROM vendas WHERE idVendas = 2')->row()->lancamentos_id);
-        $this->assertSame('Faturado', $this->db->query('SELECT status FROM os WHERE idOs = 2')->row()->status);
+        $this->assertSame($faturado, (int) $this->db->query('SELECT status_id FROM os WHERE idOs = 2')->row()->status_id);
     }
 
     public function testExcluirLancamentoInexistenteNaoMudaNada(): void

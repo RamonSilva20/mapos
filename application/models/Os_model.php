@@ -18,83 +18,6 @@ class Os_model extends CI_Model
         $this->load->helper('os');
     }
 
-    public function get($table, $fields, $where = '', $perpage = 0, $start = 0, $one = false, $array = 'array')
-    {
-        $this->db->select($fields . ',clientes.nomeCliente, clientes.celular as celular_cliente');
-        $this->db->from($table);
-        $this->db->join('clientes', 'clientes.idClientes = os.clientes_id');
-        $this->db->limit($perpage, $start);
-        $this->db->order_by('idOs', 'desc');
-        if ($where) {
-            $this->db->where($where);
-        }
-
-        $query = $this->db->get();
-
-        $result = ! $one ? $query->result() : $query->row();
-
-        return $result;
-    }
-
-    public function getOs($table, $fields, $where = [], $perpage = 0, $start = 0, $one = false, $array = 'array')
-    {
-        $lista_clientes = [];
-        if ($where) {
-            if (array_key_exists('pesquisa', $where)) {
-                $this->db->select('idClientes');
-                $this->db->like('nomeCliente', $where['pesquisa']);
-                $this->db->or_like('documento', $where['pesquisa']);
-                $this->db->limit(25);
-                $clientes = $this->db->get('clientes')->result();
-
-                foreach ($clientes as $c) {
-                    array_push($lista_clientes, $c->idClientes);
-                }
-            }
-        }
-
-        $this->db->select($fields . ',clientes.idClientes, clientes.nomeCliente, clientes.celular as celular_cliente, usuarios.nome, garantias.*');
-        $this->db->from($table);
-        $this->db->join('clientes', 'clientes.idClientes = os.clientes_id');
-        $this->db->join('usuarios', 'usuarios.idUsuarios = os.usuarios_id');
-        $this->db->join('garantias', 'garantias.idGarantias = os.garantias_id', 'left');
-        $this->db->join('produtos_os', 'produtos_os.os_id = os.idOs', 'left');
-        $this->db->join('servicos_os', 'servicos_os.os_id = os.idOs', 'left');
-
-        // condicionais da pesquisa
-
-        // condicional de status
-        if (array_key_exists('status', $where)) {
-            $this->db->where_in('status', $where['status']);
-        }
-
-        // condicional de clientes
-        if (array_key_exists('pesquisa', $where)) {
-            if ($lista_clientes != null) {
-                $this->db->where_in('os.clientes_id', $lista_clientes);
-            }
-        }
-
-        // condicional data inicial
-        if (array_key_exists('de', $where)) {
-            $this->db->where('dataInicial >=', $where['de']);
-        }
-        // condicional data final
-        if (array_key_exists('ate', $where)) {
-            $this->db->where('dataFinal <=', $where['ate']);
-        }
-
-        $this->db->limit($perpage, $start);
-        $this->db->order_by('os.idOs', 'desc');
-        $this->db->group_by('os.idOs');
-
-        $query = $this->db->get();
-
-        $result = ! $one ? $query->result() : $query->row();
-
-        return $result;
-    }
-
     /**
      * Listagem de OS da v5 (#2842), no padrão das listagens (#2852): os mesmos
      * filtros em listar() e contar(), para a paginação contar só o que a busca
@@ -105,7 +28,7 @@ class Os_model extends CI_Model
      * no SQL para não consultar a OS de novo por linha.
      *
      * @param  array<string, string>  $filtros          pesquisa, status, de, ate (já validados)
-     * @param  list<string>|null      $statusVisiveis   Restringe os status quando não há pesquisa nem status
+     * @param  list<int>|null         $statusVisiveis   Ids dos status mostrados sem pesquisa nem filtro de status (null = todos)
      */
     public function listar(array $filtros, int $limite, int $offset, ?array $statusVisiveis = null): array
     {
@@ -120,7 +43,8 @@ class Os_model extends CI_Model
         $totalServicos = "(SELECT COALESCE(SUM({$valorServico}), 0)"
             . ' FROM servicos_os LEFT JOIN servicos ON servicos.idServicos = servicos_os.servicos_id WHERE servicos_os.os_id = os.idOs)';
 
-        $this->db->select('os.idOs, os.dataInicial, os.dataFinal, os.descricaoProduto, os.status, os.faturado, os.desconto, os.valor_desconto, os.clientes_id, os.usuarios_id');
+        $this->db->select('os.idOs, os.dataInicial, os.dataFinal, os.descricaoProduto, os.status_id, os.faturado, os.desconto, os.valor_desconto, os.clientes_id, os.usuarios_id');
+        $this->db->select(OS_STATUS_CAMPOS);
         $this->db->select('clientes.nomeCliente, usuarios.nome AS responsavel');
         $this->db->select($totalProdutos . ' AS totalProdutos', false);
         $this->db->select($totalServicos . ' AS totalServicos', false);
@@ -164,6 +88,7 @@ class Os_model extends CI_Model
         $this->db->from('os');
         $this->db->join('clientes', 'clientes.idClientes = os.clientes_id', 'left');
         $this->db->join('usuarios', 'usuarios.idUsuarios = os.usuarios_id', 'left');
+        osStatusJuntar($this->db);
 
         $pesquisa = $filtros['pesquisa'] ?? '';
         if ($pesquisa !== '') {
@@ -178,14 +103,9 @@ class Os_model extends CI_Model
         }
 
         if (($filtros['status'] ?? '') !== '') {
-            $grupo = painelGrupoStatus($filtros['status']);
-            if ($grupo !== null) {
-                $this->db->where_in('os.status', $grupo);
-            } else {
-                $this->db->where('os.status', $filtros['status']);
-            }
+            osStatusFiltrar($this->db, (string) $filtros['status']);
         } elseif ($pesquisa === '' && $statusVisiveis !== null) {
-            $this->db->where_in('os.status', $statusVisiveis);
+            $this->db->where_in('os.status_id', $statusVisiveis !== [] ? $statusVisiveis : [0]);
         }
 
         if (($filtros['de'] ?? '') !== '') {
@@ -231,10 +151,12 @@ class Os_model extends CI_Model
     public function getById($id)
     {
         $this->db->select('os.*, clientes.*, clientes.celular as celular_cliente, clientes.telefone as telefone_cliente, clientes.contato as contato_cliente, garantias.refGarantia, garantias.textoGarantia, usuarios.telefone as telefone_usuario, usuarios.email as email_usuario, usuarios.nome');
+        $this->db->select(OS_STATUS_CAMPOS);
         $this->db->from('os');
         $this->db->join('clientes', 'clientes.idClientes = os.clientes_id');
         $this->db->join('usuarios', 'usuarios.idUsuarios = os.usuarios_id');
         $this->db->join('garantias', 'garantias.idGarantias = os.garantias_id', 'left');
+        osStatusJuntar($this->db);
         $this->db->where('os.idOs', $id);
         $this->db->limit(1);
 
@@ -243,12 +165,15 @@ class Os_model extends CI_Model
 
     public function getByIdCobrancas($id)
     {
-        $this->db->select('os.*, clientes.*, clientes.celular as celular_cliente, garantias.refGarantia, garantias.textoGarantia, usuarios.telefone as telefone_usuario, usuarios.email as email_usuario, usuarios.nome,cobrancas.os_id,cobrancas.idCobranca,cobrancas.status');
+        // cobrancas.status vem por último e sobrepõe o status da OS (Os::excluir
+        // confere o status da cobrança); status_etapa continua sendo o da OS.
+        $this->db->select('os.*, ' . OS_STATUS_CAMPOS . ', clientes.*, clientes.celular as celular_cliente, garantias.refGarantia, garantias.textoGarantia, usuarios.telefone as telefone_usuario, usuarios.email as email_usuario, usuarios.nome,cobrancas.os_id,cobrancas.idCobranca,cobrancas.status');
         $this->db->from('os');
         $this->db->join('clientes', 'clientes.idClientes = os.clientes_id');
         $this->db->join('usuarios', 'usuarios.idUsuarios = os.usuarios_id');
         $this->db->join('cobrancas', 'cobrancas.os_id = os.idOs');
         $this->db->join('garantias', 'garantias.idGarantias = os.garantias_id', 'left');
+        osStatusJuntar($this->db);
         $this->db->where('os.idOs', $id);
         $this->db->limit(1);
 
@@ -516,11 +441,8 @@ class Os_model extends CI_Model
         if (! $this->permission->checkPermission($this->session->userdata('permissao'), 'eOs')) {
             return false;
         }
-        if ($os = $this->getById($id)) {
-            $osT = (int) ($os->status === 'Faturado' || $os->status === 'Cancelado' || $os->faturado == 1);
-            if ($osT) {
-                return $this->data['configuration']['control_editos'] == '1';
-            }
+        if (($os = $this->getById($id)) && osFechada($os)) {
+            return $this->data['configuration']['control_editos'] == '1';
         }
 
         return true;
@@ -647,10 +569,11 @@ class Os_model extends CI_Model
     }
 
     /**
-     * Registra uma mudança de status da OS. $usuario null = a OS foi aberta
-     * pelo cliente na área do cliente. Status igual ao anterior não registra.
+     * Registra uma mudança de status da OS (ids de os_status). $anterior null =
+     * a OS acabou de ser criada; $usuario null = mudança pela área do cliente.
+     * Status igual ao anterior não registra. $origem é uma de OS_HISTORICO_ORIGENS.
      */
-    public function registrarStatus(int $idOs, ?string $anterior, string $novo, ?int $usuario): void
+    public function registrarStatus(int $idOs, ?int $anterior, int $novo, ?int $usuario, string $origem = 'painel'): void
     {
         if ($anterior === $novo || ! $this->historicoDisponivel()) {
             return;
@@ -658,10 +581,11 @@ class Os_model extends CI_Model
 
         $this->db->insert('os_historico', [
             'os_id' => $idOs,
-            'status_anterior' => $anterior,
-            'status_novo' => $novo,
+            'status_anterior_id' => $anterior,
+            'status_novo_id' => $novo,
             'usuarios_id' => $usuario ?: null,
             'data_hora' => date('Y-m-d H:i:s'),
+            'origem' => array_key_exists($origem, OS_HISTORICO_ORIGENS) ? $origem : 'painel',
         ]);
     }
 
@@ -673,8 +597,10 @@ class Os_model extends CI_Model
         }
 
         return $this->db
-            ->select('os_historico.*, usuarios.nome AS autor')
+            ->select('os_historico.*, anterior.nome AS status_anterior, novo.nome AS status_novo, novo.cor AS status_novo_cor, usuarios.nome AS autor')
             ->from('os_historico')
+            ->join('os_status anterior', 'anterior.id = os_historico.status_anterior_id', 'left')
+            ->join('os_status novo', 'novo.id = os_historico.status_novo_id', 'left')
             ->join('usuarios', 'usuarios.idUsuarios = os_historico.usuarios_id', 'left')
             ->where('os_historico.os_id', $idOs)
             ->order_by('os_historico.data_hora', 'desc')

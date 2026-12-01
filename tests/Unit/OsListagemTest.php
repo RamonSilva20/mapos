@@ -14,7 +14,8 @@ final class OsListagemTest extends MaposTestCase
     {
         $this->db->query('CREATE TABLE clientes (idClientes INTEGER PRIMARY KEY AUTOINCREMENT, nomeCliente TEXT, documento TEXT)');
         $this->db->query('CREATE TABLE usuarios (idUsuarios INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT)');
-        $this->db->query('CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, dataInicial TEXT, dataFinal TEXT, descricaoProduto TEXT, status TEXT, faturado INTEGER DEFAULT 0, desconto REAL, valor_desconto REAL, clientes_id INTEGER, usuarios_id INTEGER, lancamento INTEGER)');
+        $this->db->query('CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, dataInicial TEXT, dataFinal TEXT, descricaoProduto TEXT, status_id INTEGER, faturado INTEGER DEFAULT 0, desconto REAL, valor_desconto REAL, clientes_id INTEGER, usuarios_id INTEGER, lancamento INTEGER)');
+        OsStatusTabela::criar($this->db);
         $this->db->query('CREATE TABLE produtos_os (idProdutos_os INTEGER PRIMARY KEY AUTOINCREMENT, os_id INTEGER, produtos_id INTEGER, quantidade INTEGER, preco REAL, subTotal REAL, desconto REAL DEFAULT 0, tipo_desconto TEXT)');
         $this->db->query('CREATE TABLE servicos (idServicos INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT, preco REAL)');
         $this->db->query('CREATE TABLE servicos_os (idServicos_os INTEGER PRIMARY KEY AUTOINCREMENT, os_id INTEGER, servicos_id INTEGER, quantidade REAL, preco REAL, subTotal REAL, desconto REAL DEFAULT 0, tipo_desconto TEXT)');
@@ -32,7 +33,7 @@ final class OsListagemTest extends MaposTestCase
             ['Notebook Acer', 'Cancelado', 3, '2026-10-03', '2026-10-04', 0],
         ];
         foreach ($os as $o) {
-            $this->db->query('INSERT INTO os (descricaoProduto, status, clientes_id, usuarios_id, dataInicial, dataFinal, valor_desconto) VALUES (?, ?, ?, 1, ?, ?, ?)', [$o[0], $o[1], $o[2], $o[3], $o[4], $o[5]]);
+            $this->db->query('INSERT INTO os (descricaoProduto, status_id, clientes_id, usuarios_id, dataInicial, dataFinal, valor_desconto) VALUES (?, ?, ?, 1, ?, ?, ?)', [$o[0], OsStatusTabela::id($o[1]), $o[2], $o[3], $o[4], $o[5]]);
         }
 
         // OS 1: produto 2 x 50 = 100 + serviço sem preço próprio (usa 80 do cadastro) x 2 = 160 → 260
@@ -126,14 +127,14 @@ final class OsListagemTest extends MaposTestCase
         $this->assertSame(1, $model->contar(['status' => 'andamento']));
         $this->assertSame([2], $this->ids($model->listar(['status' => 'orcamento'], 10, 0)));
         $this->assertSame([], $this->ids($model->listar(['status' => 'andamento', 'pesquisa' => 'Celular'], 10, 0)), 'O grupo não anula a pesquisa.');
-        $this->assertSame([], listagemFiltros(Os::FILTROS, ['status' => 'abertas']), 'Grupo de vendas não vale em OS.');
-        $this->assertSame(['status' => 'andamento'], listagemFiltros(Os::FILTROS, ['status' => 'andamento']));
+        $this->assertSame([], listagemFiltros(Os::filtros(), ['status' => 'abertas']), 'Grupo de vendas não vale em OS.');
+        $this->assertSame(['status' => 'andamento'], listagemFiltros(Os::filtros(), ['status' => 'andamento']));
     }
 
     public function testStatusVisiveisSoValemSemPesquisaNemStatus(): void
     {
         $model = $this->model();
-        $visiveis = ['Aberto', 'Orçamento'];
+        $visiveis = [OsStatusTabela::id('Aberto'), OsStatusTabela::id('Orçamento')];
 
         $this->assertSame([2, 1], $this->ids($model->listar([], 10, 0, $visiveis)));
         $this->assertSame(2, $model->contar([], $visiveis));
@@ -179,10 +180,32 @@ final class OsListagemTest extends MaposTestCase
         $this->assertSame(['Fatura de OS Nº: 3'], $restantes);
     }
 
-    public function testFiltrosDaListagemSaoOsStatusDeOs(): void
+    public function testFiltrosDaListagemSaoOsGruposEOsStatusDeOs(): void
     {
-        $this->assertSame(['andamento', 'orcamento', ...array_keys(OS_STATUS_VARIANTES)], Os::FILTROS['status']);
-        $this->assertSame(['pesquisa', 'status', 'de', 'ate'], array_keys(Os::FILTROS));
+        $status = Os::filtros()['status'];
+        $this->assertSame(['andamento', 'orcamento'], array_slice($status, 0, 2));
+        $this->assertContains('3', $status, 'O id do status.');
+        $this->assertContains('Aberto', $status, 'O nome, para os links antigos (?status=Aberto).');
+        $this->assertNotContains('abertas', $status, 'Grupo de vendas.');
+        $this->assertSame(['pesquisa', 'status', 'de', 'ate'], array_keys(Os::filtros()));
+    }
+
+    public function testFiltroPorIdENomeDoStatusDaNoMesmo(): void
+    {
+        $model = $this->model();
+
+        $this->assertSame([2], $this->ids($model->listar(['status' => (string) OsStatusTabela::id('Orçamento')], 10, 0)));
+        $this->assertSame([2], $this->ids($model->listar(['status' => 'Orçamento'], 10, 0)));
+        $this->assertSame([], $this->ids($model->listar(['status' => 'Inexistente'], 10, 0)));
+    }
+
+    public function testListagemTrazNomeEtapaECorDoStatus(): void
+    {
+        $linha = $this->model()->listar(['status' => 'Faturado'], 10, 0)[0];
+
+        $this->assertSame('Faturado', $linha->status);
+        $this->assertSame('faturada', $linha->status_etapa);
+        $this->assertSame('roxo', $linha->status_cor);
     }
 
     public function testTextoCurtoTiraHtmlECorta(): void
@@ -210,13 +233,16 @@ final class OsListagemTest extends MaposTestCase
         $this->assertTrue(osEditavel($faturada, true, true));
     }
 
-    public function testStatusVisiveisDaConfiguracao(): void
+    public function testStatusVisiveisSaoOsMarcadosNaListagem(): void
     {
-        $this->assertSame(['Aberto', 'Orçamento'], osStatusVisiveis('["Aberto","Orçamento"]'));
-        $this->assertNull(osStatusVisiveis('[]'));
-        $this->assertNull(osStatusVisiveis('não é json'));
-        $this->assertNull(osStatusVisiveis(null));
-        $this->assertSame(['Aberto'], osStatusVisiveis('["Aberto", "", 3]'));
+        try {
+            $this->assertNull(osStatusVisiveis(), 'Todos marcados: sem restrição.');
+
+            osStatusDefinir(array_map(static fn (array $s): array => $s + ['listar' => in_array($s['nome'], ['Aberto', 'Orçamento'], true) ? 1 : 0], OS_STATUS_PADRAO));
+            $this->assertSame([OsStatusTabela::id('Orçamento'), OsStatusTabela::id('Aberto')], osStatusVisiveis());
+        } finally {
+            osStatusDefinir(null);
+        }
     }
 
     public function testArquivosDosAnexosSoDentroDaPastaDeAnexos(): void

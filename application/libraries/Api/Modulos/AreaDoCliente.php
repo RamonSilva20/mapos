@@ -444,7 +444,8 @@ final class AreaDoCliente extends Modulo
             throw HttpErro::indisponivel('Não foi possível abrir a OS agora. Fale com a assistência.', 'sem_tecnico');
         }
 
-        $id = $this->transacao(function () use ($dados, $cliente, $tecnicoId): int {
+        $statusInicial = osStatusInicialId($this->ctx->configuracao('os_status_inicial'));
+        $id = $this->transacao(function () use ($dados, $cliente, $tecnicoId, $statusInicial): int {
             $id = $this->inserirLinha('os', [
                 'dataInicial' => date('Y-m-d'),
                 'dataFinal' => date('Y-m-d'),
@@ -453,10 +454,10 @@ final class AreaDoCliente extends Modulo
                 'descricaoProduto' => osTextoParaGravar($dados['descricao_produto']),
                 'defeito' => osTextoParaGravar($dados['defeito'] ?? ''),
                 'observacoes' => osTextoParaGravar($dados['observacoes'] ?? ''),
-                'status' => 'Aberto',
+                'status_id' => $statusInicial,
                 'faturado' => 0,
             ]);
-            $this->ctx->modelo('Os_model')->registrarStatus($id, null, 'Aberto', null);
+            $this->ctx->modelo('Os_model')->registrarStatus($id, null, $statusInicial, null, 'cliente');
 
             return $id;
         });

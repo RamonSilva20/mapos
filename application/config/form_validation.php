@@ -217,7 +217,7 @@ $config = [
             'rules' => 'trim',
         ],
         [
-            'field' => 'status',
+            'field' => 'status_id',
             'label' => 'Status',
             'rules' => 'required|trim',
         ],
