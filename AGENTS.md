@@ -37,6 +37,7 @@ Map-OS is an open-source Service Order and Business Management system built in P
    - Every login entry point goes through `Limite_login` (`application/libraries/Limite_login.php`): check `bloqueado()` before verifying the password, call `registrarFalha()` on a wrong e-mail or password and `registrarSucesso()` on success, and answer with the same generic message for an unknown e-mail and a wrong password.
 3. **Database Changes:**
    - Schema modifications must be implemented via migrations (`application/database/migrations/`), never by editing `banco.sql` directly.
+   - OS statuses are configurable (table `os_status`, `os.status_id`): never compare a status name in code. Rules read the status **stage** (`etapa`) through `application/helpers/os_status_helper.php` (`osFechada()`, `osCancelada()`, `osGarantiaConta()`, `osStatusDasEtapas()`...), and OS queries join it with `osStatusJuntar()` + `OS_STATUS_CAMPOS`. `php scripts/check-status-literal.php` (run by PHPUnit) fails on new status names in `application/`; sales keep their fixed list (`VENDA_STATUS_VARIANTES`).
 4. **Commit Messages:**
    - Follow [Conventional Commits](https://www.conventionalcommits.org/): `feat`, `fix`, `docs`, `refactor`, `chore`, etc.
 5. **Tests:**

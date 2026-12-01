@@ -28,11 +28,25 @@ Variáveis que já existiam e **mudaram de comportamento**:
 
 ## 3. Migration
 
-Rode a atualização do banco (Configurações → Atualizar → "Atualizar banco de dados"). A v6 tem uma migration:
+Rode a atualização do banco (Configurações → Atualizar → "Atualizar banco de dados"). A v6 tem duas migrations:
 
 | Migration | O que faz |
 | --- | --- |
 | `create_api_sessoes` | Cria as sessões da API (`api_sessoes`), os refresh tokens rotativos (`api_tokens_renovacao`, só o hash) e os captchas do cadastro pela API (`api_captchas`, cada um vale uma tentativa). Apaga a tabela `api_refresh_tokens` e as colunas `token_versao` da v1: **quem estava logado no app entra de novo**. |
+| `create_os_status` | Status da OS configuráveis (veja "Status da OS" abaixo): cria a tabela `os_status` com os 9 status da v5 e troca a coluna de texto `os.status` por `os.status_id`. |
+
+### Status da OS
+
+Na v6 os status da OS ficam num cadastro (tabela `os_status`) e cada um pertence a uma **etapa** fixa (orçamento, aberta, em andamento, aguardando, finalizada, faturada, cancelada). É a etapa que decide as regras: OS fechada para edição, estoque devolvido no cancelamento, garantia, contadores do painel. Por isso um status pode ser renomeado sem mudar o que ele faz. Sem configurar nada, tudo fica como na v5. O que a migration faz:
+
+- **Status da v5:** os 9 entram com o mesmo nome, ordem e cor. A coluna "mostrar na listagem" de cada status vem da antiga configuração "Status mostrados na listagem de OS" (`os_status_list`), que sai da tela de Configurações.
+- **Nomes que não são da lista** (gravados pela API v1 ou por uma integração, como "Em garantia") viram status **inativos**, na etapa aberta. A OS continua mostrando o status dela, e ele aparece nos filtros como "(inativo)". Status vazio ou nulo vira "Sem status".
+- **`os.status` vira `os.status_id`**, chave estrangeira para `os_status`. Quem lê o banco direto (relatório próprio, BI, integração por SQL) troca `os.status` por um JOIN: `SELECT os.*, os_status.nome AS status FROM os JOIN os_status ON os_status.id = os.status_id`.
+- **Histórico de status** (`os_historico`): passa a guardar os ids (`status_anterior_id`, `status_novo_id`) e a origem de cada mudança (painel, aplicativo, área do cliente, faturamento, fatura excluída). Registros de OS já apagadas, que a v5 deixava para trás, são removidos (a quantidade vai para o log), e apagar uma OS passa a apagar o histórico dela.
+- **Configurações novas:** `os_status_inicial` (status de uma OS nova; na v5, "Aberto") e `os_status_faturar` (status aplicado ao Faturar; na v5, "Faturado").
+- **Tabelas antigas:** a `os_status` é criada com o mesmo charset e collation da tabela `os`, então funciona em bancos vindos da 4.x em `latin1`.
+
+Diferença de comportamento em relação à v5: na impressão térmica, o PIX aparece nos status das etapas orçamento e finalizada, ou seja, também em "Negociação" (na v5, só em "Orçamento" e "Finalizado").
 
 Enquanto a migration não roda, a API responde `503` com `codigo: banco_desatualizado`.
 
@@ -57,7 +71,10 @@ O que muda para quem integra:
 
 ## 5. Rollback
 
-Para voltar à 5.x: rode o `down` da `create_api_sessoes` (recria `api_refresh_tokens` e as colunas `token_versao`, vazias) ou restaure o backup do banco, e volte os arquivos da 5.x. Os logins feitos pela v2 se perdem; quem usa o app entra de novo.
+Para voltar à 5.x: rode o `down` da `create_os_status` e da `create_api_sessoes`, nessa ordem, ou restaure o backup do banco, e volte os arquivos da 5.x.
+
+- `create_os_status`: volta `os.status` e as colunas de texto do histórico, com os nomes de status atuais (os renomeados na v6 voltam com o nome novo; vazio e nulo voltam como "Sem status"). A origem das mudanças se perde.
+- `create_api_sessoes`: recria `api_refresh_tokens` e as colunas `token_versao`, vazias. Os logins feitos pela v2 se perdem; quem usa o app entra de novo.
 
 ## 6. Problemas comuns
 
@@ -68,3 +85,5 @@ Para voltar à 5.x: rode o `down` da `create_api_sessoes` (recria `api_refresh_t
 | A API responde `503` com `codigo: chave_insegura` | `API_JWT_KEY` vazia, com menos de 32 caracteres ou igual ao `.env.example`. Gere uma em Configurações → API. |
 | A API responde `503` com `codigo: banco_desatualizado` | Há migrations pendentes. Rode a atualização do banco (ou `POST /api/v2/sistema/banco`, com a permissão `cSistema`). |
 | Todo mundo precisou entrar de novo no app | Esperado: a `create_api_sessoes` apaga os refresh tokens da v1. |
+| Uma OS aparece com um status "(inativo)" ou "Sem status" | O status dela não era um dos 9 da v5 (gravado pela API v1 ou por integração) ou estava vazio. Escolha um status ativo ao editar a OS. |
+| Relatório próprio ou integração por SQL quebrou em `os.status` | A coluna virou `os.status_id`; use o JOIN com `os_status` descrito em "Status da OS". |
