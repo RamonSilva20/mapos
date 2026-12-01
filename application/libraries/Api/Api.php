@@ -73,6 +73,10 @@ final class Api
 
     private function processar(Requisicao $requisicao): Resposta
     {
+        if ($requisicao->erroNoCorpo !== null) {
+            throw $requisicao->erroNoCorpo;
+        }
+
         if ($this->configuracao->chaveInsegura()) {
             log_message('error', 'API v2 indisponível: API_JWT_KEY vazia, com menos de 32 caracteres ou igual ao valor do .env.example.');
 

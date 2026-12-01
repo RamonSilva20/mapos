@@ -21,6 +21,9 @@ final class Requisicao
         public readonly array $formulario = [],
         public readonly array $arquivos = [],
         public readonly string $ip = '0.0.0.0',
+        // Erro ao ler o corpo (multipart de PUT/PATCH inválido). Fica guardado
+        // para Api::atender() responder no formato da API, com CORS.
+        public readonly ?HttpErro $erroNoCorpo = null,
     ) {
     }
 
@@ -45,12 +48,14 @@ final class Requisicao
         $multipart = str_starts_with(strtolower($cabecalhos['content-type'] ?? ''), 'multipart/form-data');
         $formulario = $_POST;
         $arquivos = $_FILES;
+        $erro = null;
         if ($multipart && $metodo !== 'POST' && function_exists('request_parse_body')) {
             try {
                 [$formulario, $arquivos] = request_parse_body();
                 $_FILES = $arquivos;
             } catch (\RequestParseBodyException) {
-                throw HttpErro::requisicaoInvalida('Não foi possível ler o corpo multipart. Confira o limite de tamanho do servidor.', 'multipart_invalido');
+                $erro = HttpErro::requisicaoInvalida('Não foi possível ler o corpo multipart. Confira o limite de tamanho do servidor.', 'multipart_invalido');
+                [$formulario, $arquivos] = [[], []];
             }
         }
 
@@ -63,6 +68,7 @@ final class Requisicao
             $multipart ? $formulario : [],
             $multipart ? $arquivos : [],
             $ip,
+            $erro,
         );
     }
 
