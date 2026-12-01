@@ -2,7 +2,7 @@
 
 Este guia leva uma instalação da série 5 para a v6. Quem ainda está na 4.x segue antes o [guia 4.x → v5](migracao-4x-para-5.md) e depois este.
 
-A v6 não muda a interface nem os dados do painel. A mudança que quebra compatibilidade é na API: **a API v1 (`/api/v1`) foi removida** e substituída pela v2 (`/api/v2`). Quem não usa a API, nem o aplicativo do Map-OS, só precisa rodar a atualização do banco.
+A v6 traz a API v2 e os status da OS configuráveis (tela nova em Configurações > Status da OS). A mudança que quebra compatibilidade é na API: **a API v1 (`/api/v1`) foi removida** e substituída pela v2 (`/api/v2`). Quem não usa a API, nem o aplicativo do Map-OS, e não lê o banco direto (relatório próprio, BI, integração por SQL), só precisa rodar a atualização do banco: o painel continua igual até alguém configurar os status. Quem lê o banco direto tem uma troca a fazer, `os.status` virou `os.status_id` (veja "Status da OS").
 
 > Faça a atualização primeiro numa **cópia** do servidor e do banco, confira o resultado e só então repita em produção.
 

@@ -6,7 +6,7 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-API reescrita do zero: a v2, em `/api/v2`, com documentação navegável em `/api/docs`. **A API v1 foi removida** (quebra de compatibilidade, por isso v6): apps e integrações precisam migrar antes de atualizar o servidor. Siga o [guia 5.x → v6](docs/migracao-5x-para-6.md). Tem migration (`create_api_sessoes`) e uma variável nova opcional no `.env` (`API_SESSION_MAX_LIFETIME`).
+API reescrita do zero (a v2, em `/api/v2`, com documentação navegável em `/api/docs`) e status da OS configuráveis (Configurações > Status da OS). **A API v1 foi removida** (quebra de compatibilidade, por isso v6): apps e integrações precisam migrar antes de atualizar o servidor. Siga o [guia 5.x → v6](docs/migracao-5x-para-6.md). Tem duas migrations (`create_api_sessoes` e `create_os_status`, esta troca `os.status` por `os.status_id`: quem lê o banco direto precisa ajustar) e uma variável nova opcional no `.env` (`API_SESSION_MAX_LIFETIME`).
 
 ### Added
 - Configurações > Status da OS: cadastrar, renomear, colorir, ordenar e desativar os status da OS, escolher o status de uma OS nova e o **status ao faturar** (pedido da enquete). Faturar para um status fora da etapa faturada, como "Finalizado", mantém a OS fechada e mostra a marca "Faturada". As mudanças vão para a Auditoria.
