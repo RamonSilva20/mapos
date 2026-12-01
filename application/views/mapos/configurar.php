@@ -127,7 +127,18 @@ foreach ($campos as $nome => $def) {
                     <?php } ?>
                     <div class="grid gap-5 sm:grid-cols-2">
                         <?php foreach ($lista as $nome => $def) { ?>
-                            <div class="<?= e(in_array($def['tipo'], ['sim_nao', 'bool_env', 'gerar_jwt'], true) ? 'sm:col-span-2' : '') ?>"><?= componenteConteudo($campo($nome, $def)) ?></div>
+                            <?php if ($def['tipo'] === 'area') { ?>
+                                <div class="flex flex-col gap-2 sm:col-span-2">
+                                    <?= componenteConteudo($campo($nome, $def)) ?>
+                                    <div class="flex flex-wrap gap-1.5" aria-label="Marcadores">
+                                        <?php foreach (CONFIG_MARCADORES_WHATSAPP as $marcador => $rotuloMarcador) { ?>
+                                            <?= component('button', ['label' => $rotuloMarcador, 'variant' => 'ghost', 'size' => 'sm', 'attrs' => ['data-marcador' => $marcador, 'data-marcador-alvo' => 'config-' . strtolower($nome), 'title' => $marcador]]) ?>
+                                        <?php } ?>
+                                    </div>
+                                </div>
+                            <?php } else { ?>
+                                <div class="<?= e(in_array($def['tipo'], ['sim_nao', 'bool_env', 'gerar_jwt'], true) ? 'sm:col-span-2' : '') ?>"><?= componenteConteudo($campo($nome, $def)) ?></div>
+                            <?php } ?>
                         <?php } ?>
                     </div>
                 </section>
