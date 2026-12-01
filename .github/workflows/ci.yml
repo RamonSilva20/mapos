@@ -185,7 +185,7 @@ jobs:
             echo "pulando=1" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: ${{ steps.guard.outputs.pulando != '1' }}
         with:
           node-version: '22'
