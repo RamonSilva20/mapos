@@ -103,6 +103,7 @@ if (! function_exists('layoutMenu')) {
                 'icon' => 'settings',
                 'itens' => [
                     ['label' => 'Sistema', 'url' => 'mapos/configurar', 'rota' => ['Mapos', 'configurar'], 'ativo' => ['Mapos/configurar']],
+                    ['label' => 'Status da OS', 'url' => 'os_status', 'rota' => ['Os_status', 'index'], 'ativo' => ['Os_status']],
                     ['label' => 'Usuários', 'url' => 'usuarios', 'rota' => ['Usuarios', 'index'], 'ativo' => ['Usuarios']],
                     ['label' => 'Emitente', 'url' => 'mapos/emitente', 'rota' => ['Mapos', 'emitente'], 'ativo' => ['Mapos/emitente']],
                     ['label' => 'Permissões', 'url' => 'permissoes', 'rota' => ['Permissoes', 'index'], 'ativo' => ['Permissoes']],
@@ -234,6 +235,7 @@ if (! defined('LAYOUT_ROTULOS')) {
         'cobrancas' => 'Cobranças',
         'relatorios' => 'Relatórios',
         'sku' => 'SKU',
+        'os_status' => 'Status da OS',
         'atualizacao' => 'Atualização',
         'usuarios' => 'Usuários',
         'permissoes' => 'Permissões',

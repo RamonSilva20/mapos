@@ -6,9 +6,11 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-API reescrita do zero: a v2, em `/api/v2`, com documentação navegável em `/api/docs`. **A API v1 foi removida** (quebra de compatibilidade, por isso v6): apps e integrações precisam migrar antes de atualizar o servidor. Siga o [guia 5.x → v6](docs/migracao-5x-para-6.md). Tem migration (`create_api_sessoes`) e uma variável nova opcional no `.env` (`API_SESSION_MAX_LIFETIME`).
+API reescrita do zero (a v2, em `/api/v2`, com documentação navegável em `/api/docs`) e status da OS configuráveis (Configurações > Status da OS). **A API v1 foi removida** (quebra de compatibilidade, por isso v6): apps e integrações precisam migrar antes de atualizar o servidor. Siga o [guia 5.x → v6](docs/migracao-5x-para-6.md). Tem duas migrations (`create_api_sessoes` e `create_os_status`, esta troca `os.status` por `os.status_id`: quem lê o banco direto precisa ajustar) e uma variável nova opcional no `.env` (`API_SESSION_MAX_LIFETIME`).
 
 ### Added
+- Configurações > Status da OS: cadastrar, renomear, colorir, ordenar e desativar os status da OS, escolher o status de uma OS nova e o **status ao faturar** (pedido da enquete). Faturar para um status fora da etapa faturada, como "Finalizado", mantém a OS fechada e mostra a marca "Faturada". As mudanças vão para a Auditoria.
+- API v2: a OS traz `status_id` e `etapa`; `GET /os/opcoes` lista os status com etapa e cor e os ids das regras; filtros `status_id` e `etapa`; entrada por `status_id`; histórico com ids e origem.
 - Status da OS configuráveis (base): os status ficam num cadastro (tabela `os_status`) e cada um pertence a uma etapa fixa (orçamento, aberta, em andamento, aguardando, finalizada, faturada, cancelada), que decide as regras (OS fechada, estoque, garantia, painel). Renomear um status não muda o que ele faz. O histórico de status passa a registrar a origem de cada mudança (painel, aplicativo, área do cliente, faturamento, fatura excluída). Sem configurar nada, tudo fica como na v5. Tem migration (`create_os_status`): `os.status` vira `os.status_id`; veja o guia 5.x → v6.
 - API v2 cobrindo todo o painel e a área do cliente: autenticação, conta e 2FA, painel e busca, clientes, produtos, serviços, termos de garantia, arquivos, OS, vendas, lançamentos, cobranças, relatórios (JSON, PDF e XLSX), usuários, grupos de permissão, emitente, configurações, auditoria, fila de e-mails e sistema.
 - Documentação OpenAPI 3.1 gerada das próprias rotas, em `/api/docs` (Scalar, servido pela instalação) e `/api/docs/openapi.json`.
@@ -20,6 +22,7 @@ API reescrita do zero: a v2, em `/api/v2`, com documentação navegável em `/ap
 ### Changed
 - Configurações › API: a URL base passa a ser `/api/v2`, com link para a documentação; validade do access token de 5 minutos a 1 hora (padrão 15 minutos) e as durações da sessão.
 - Requisições da API não abrem sessão nem gravam cookie.
+- Excluir a fatura de uma OS a devolve ao status de antes do Faturar, se ninguém mudou o status depois (na v5, ia sempre para "Finalizado").
 
 ### Removed
 - API v1 (`/api/v1`), `REST_Controller`, `Authorization_Token`, `Refresh_token` e as colunas `token_versao`.

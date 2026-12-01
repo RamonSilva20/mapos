@@ -125,6 +125,17 @@ $config['permissions_map'] = [
         'atualizarMapos' => 'cSistema',
     ],
 
+    // Configurações > Status da OS.
+    'Os_status' => [
+        'index' => 'cSistema',
+        'gerenciar' => 'cSistema',
+        'adicionar' => 'cSistema',
+        'editar' => 'cSistema',
+        'mover' => 'cSistema',
+        'excluir' => 'cSistema',
+        'regras' => 'cSistema',
+    ],
+
     'Os' => [
         'index' => 'vOs',
         'gerenciar' => 'vOs',

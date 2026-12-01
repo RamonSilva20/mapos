@@ -386,6 +386,7 @@ class Os extends MY_Controller
             'anexos' => $anexos,
             'anotacoes' => $anotacoes,
             'historico' => $historico,
+            'status_ao_faturar' => osStatusPorId(osStatusFaturarId($configuracao['os_status_faturar'] ?? null))->nome ?? '',
             'historico_disponivel' => $this->os_model->historicoDisponivel(),
             'cobranca' => $cobrancas[0] ?? null,
             'emitente' => $emitente,

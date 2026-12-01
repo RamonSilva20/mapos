@@ -506,6 +506,7 @@ final class OsTelaTest extends MaposTestCase
                 (object) ['status_novo' => 'Aberto', 'status_anterior' => null, 'autor' => null, 'usuarios_id' => null, 'data_hora' => '2026-10-01 09:00:00'],
             ],
             'historico_disponivel' => true,
+            'status_ao_faturar' => 'Faturado',
             'cobranca' => null,
             'whatsapp' => $editavel ? ['telefone' => '5511999998888', 'texto' => "Olá Ana\nOS 9"] : null,
             'pix' => $editavel ? ['payload' => '000201PIX6304ABCD', 'qr' => 'data:image/png;base64,AAAA', 'chave' => '(11) 99999-8888'] : null,

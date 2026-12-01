@@ -589,6 +589,16 @@ class Os_model extends CI_Model
         ]);
     }
 
+    /** Última mudança de status da OS (linha de os_historico), ou null. */
+    public function ultimaMudancaDeStatus(int $idOs): ?object
+    {
+        if (! $this->historicoDisponivel()) {
+            return null;
+        }
+
+        return $this->db->where('os_id', $idOs)->order_by('idHistorico', 'DESC')->limit(1)->get('os_historico')->row() ?: null;
+    }
+
     /** Histórico de status da OS, do mais recente ao mais antigo, com o nome de quem mudou. */
     public function getHistorico(int $idOs): array
     {

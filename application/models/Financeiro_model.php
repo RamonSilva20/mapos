@@ -320,9 +320,10 @@ class Financeiro_model extends CI_Model
     /**
      * Exclui o lançamento. Se ele é a fatura de uma venda ou de uma OS, o
      * vínculo cai antes (a chave estrangeira impediria a exclusão) e a venda
-     * ou a OS voltam a não faturadas, com status Finalizado (na OS, o primeiro
-     * status ativo da etapa finalizada); a mudança da OS entra no histórico
-     * dela. Tudo numa transação.
+     * ou a OS voltam a não faturadas. A venda vai para Finalizado; a OS volta
+     * ao status de antes do Faturar, se não mudou desde então
+     * (osStatusAoDesfaturar), e a mudança entra no histórico dela. Tudo numa
+     * transação.
      */
     public function excluir(int $id, ?int $usuario): bool
     {
@@ -331,19 +332,14 @@ class Financeiro_model extends CI_Model
         $this->db->set('lancamentos_id', null)->set('faturado', 0)->set('status', 'Finalizado')
             ->where('lancamentos_id', $id)->update('vendas');
 
-        $finalizado = osStatusDasEtapas('finalizada')[0]->id ?? osStatusInicialId();
-        foreach (osStatusDasEtapas('finalizada') as $s) {
-            if ($s->ativo) {
-                $finalizado = $s->id;
-                break;
-            }
-        }
         $faturadas = $this->db->select('idOs, status_id')->where('lancamento', $id)->get('os')->result();
         foreach ($faturadas as $os) {
-            $this->osModel()->registrarStatus((int) $os->idOs, (int) $os->status_id, $finalizado, $usuario, 'fatura_excluida');
+            $idOs = (int) $os->idOs;
+            $destino = osStatusAoDesfaturar((int) $os->status_id, $this->osModel()->ultimaMudancaDeStatus($idOs));
+            $this->osModel()->registrarStatus($idOs, (int) $os->status_id, $destino, $usuario, 'fatura_excluida');
+            $this->db->set('lancamento', null)->set('faturado', 0)->set('status_id', $destino)
+                ->where('idOs', $idOs)->update('os');
         }
-        $this->db->set('lancamento', null)->set('faturado', 0)->set('status_id', $finalizado)
-            ->where('lancamento', $id)->update('os');
 
         $this->db->where('idLancamentos', $id)->delete('lancamentos');
         $apagou = $this->db->affected_rows() === 1;

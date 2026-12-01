@@ -9,7 +9,7 @@
  * @var list<object>          $results
  * @var array<string, string> $filtros
  * @var int                   $total
- * @var bool                  $status_ocultos  Sem filtro, só os status marcados em Configurações aparecem
+ * @var bool                  $status_ocultos  Sem filtro, só os status marcados em Configurações > Status da OS aparecem
  * @var bool                  $controle_editos OS faturada/cancelada continua editável
  * @var array                 $paginacao
  * @var array{adicionar: bool, editar: bool, excluir: bool} $pode
@@ -26,7 +26,9 @@ $colunas = [
     ['key' => 'responsavel', 'label' => 'Responsável', 'nowrap' => true, 'hide_until' => '2xl'],
     ['label' => 'Entrada', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($o) => dataBr($o->dataInicial)],
     ['label' => 'Entrega', 'align' => 'right', 'nowrap' => true, 'hide_until' => 'xl', 'render' => fn ($o) => dataBr($o->dataFinal)],
-    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($o) => component('pill-status', osStatusPill($o->status, $o->status_cor ?? null))],
+    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($o) => osFaturadaPill($o) === null
+        ? component('pill-status', osStatusPill($o->status, $o->status_cor ?? null))
+        : [new HtmlSeguro('<span class="inline-flex flex-wrap gap-1.5">'), component('pill-status', osStatusPill($o->status, $o->status_cor ?? null)), component('pill-status', osFaturadaPill($o)), new HtmlSeguro('</span>')]],
     ['label' => 'Total', 'align' => 'right', 'nowrap' => true, 'render' => fn ($o) => dinheiro($o->total)],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($o) use ($pode, $controle_editos) {
         $numero = 'OS ' . $o->idOs;
@@ -62,7 +64,7 @@ $vazio = $temFiltro
     : component('empty-state', [
         'title' => $status_ocultos ? 'Nenhuma OS nos status exibidos' : 'Nenhuma OS cadastrada',
         'message' => $status_ocultos
-            ? 'A listagem mostra só os status marcados em Configurações. Filtre por outro status para ver as demais.'
+            ? 'A listagem mostra só os status marcados para aparecer em Configurações > Status da OS. Filtre por outro status para ver as demais.'
             : 'As ordens de serviço cadastradas aparecem aqui.',
         'icon' => 'file-text',
         'action' => $pode['adicionar'] ? component('button', ['label' => 'Cadastrar OS', 'icon' => 'plus', 'variant' => 'outline', 'href' => site_url('os/adicionar')]) : null,
@@ -71,7 +73,7 @@ $vazio = $temFiltro
 
 $resumo = ($total === 1 ? '1 ordem de serviço' : number_format($total, 0, ',', '.') . ' ordens de serviço')
     . ($temFiltro ? ($total === 1 ? ' encontrada' : ' encontradas') . ' com os filtros' : '')
-    . ($status_ocultos ? ' nos status marcados em Configurações' : '');
+    . ($status_ocultos ? ' nos status marcados em Configurações > Status da OS' : '');
 ?>
 <div class="flex flex-col gap-4 pt-2 pb-8">
     <header>

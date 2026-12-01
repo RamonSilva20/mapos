@@ -148,4 +148,72 @@ final class OsStatusTest extends MaposTestCase
         $this->assertSame('Orçamento', $status[0]->nome);
         $this->assertSame(1, $total, 'E continua valendo para a consulta do chamador.');
     }
+
+    public function testStatusInicialNaoAceitaEtapaFaturadaNemCancelada(): void
+    {
+        $this->assertSame(3, osStatusInicialId(8), 'Faturado configurado como inicial: vale o primeiro ativo da etapa aberta.');
+        $this->assertSame(3, osStatusInicialId(9));
+        $this->assertSame(1, osStatusInicialId(1), 'Orçamento pode ser o status de uma OS nova.');
+    }
+
+    public function testDesfaturarVoltaAoStatusDeAntesSoSeNaoMudouDepois(): void
+    {
+        $faturamento = (object) ['origem' => 'faturamento', 'status_anterior_id' => 5, 'status_novo_id' => 8];
+
+        $this->assertSame(5, osStatusAoDesfaturar(8, $faturamento), 'Faturou de Em Andamento: volta para Em Andamento.');
+        $this->assertSame(7, osStatusAoDesfaturar(8, (object) ['origem' => 'painel', 'status_anterior_id' => 8, 'status_novo_id' => 8]), 'Mudou depois, mas ainda num status da etapa faturada: Finalizado, como na v5.');
+        $this->assertSame(6, osStatusAoDesfaturar(6, (object) ['origem' => 'painel', 'status_anterior_id' => 8, 'status_novo_id' => 6]), 'Mudou depois do Faturar: fica onde está.');
+        $this->assertSame(7, osStatusAoDesfaturar(8, null), 'Sem histórico (OS da v5): Finalizado.');
+        $this->assertSame(7, osStatusAoDesfaturar(7, null), 'Faturar configurado para Finalizado sem mudar o status: continua Finalizado.');
+        $this->assertSame(3, osStatusAoDesfaturar(7, (object) ['origem' => 'faturamento', 'status_anterior_id' => 3, 'status_novo_id' => 7]));
+    }
+
+    public function testDesfaturarSemFinalizadaAtivaVaiParaOInicial(): void
+    {
+        osStatusDefinir([
+            ['id' => 3, 'nome' => 'Aberto', 'etapa' => 'aberta', 'cor' => 'success', 'ordem' => 1],
+            ['id' => 7, 'nome' => 'Finalizado', 'etapa' => 'finalizada', 'cor' => 'azulescuro', 'ordem' => 2, 'ativo' => 0],
+            ['id' => 8, 'nome' => 'Faturado', 'etapa' => 'faturada', 'cor' => 'roxo', 'ordem' => 3],
+        ]);
+
+        $this->assertSame(3, osStatusAoDesfaturar(8, null));
+    }
+
+    public function testTagFaturadaSoQuandoOStatusNaoDizIsso(): void
+    {
+        $this->assertSame(['label' => 'Faturada', 'variant' => 'roxo'], osFaturadaPill((object) ['status_id' => 7, 'faturado' => 1]));
+        $this->assertNull(osFaturadaPill((object) ['status_id' => 8, 'faturado' => 1]), 'Faturado já diz que está faturada.');
+        $this->assertNull(osFaturadaPill((object) ['status_id' => 7, 'faturado' => 0]));
+    }
+
+    public function testValidarRegras(): void
+    {
+        $this->assertSame([], osStatusValidarRegras(1, 7));
+        $this->assertSame(['os_status_inicial', 'os_status_faturar'], array_keys(osStatusValidarRegras(8, 9)));
+        $this->assertSame(['os_status_faturar'], array_keys(osStatusValidarRegras(3, 2)), 'Negociação é da etapa orçamento.');
+        $this->assertSame(['os_status_inicial'], array_keys(osStatusValidarRegras('abc', 8)));
+        $this->assertArrayNotHasKey(8, osStatusOpcoesDaRegra(OS_STATUS_INICIAL_RECUSADAS));
+        $this->assertSame('Finalizado (Finalizada)', osStatusOpcoesDaRegra(OS_STATUS_FATURAR_RECUSADAS)[7]);
+    }
+
+    public function testTextoDaAuditoriaNuncaPassaDeCemCaracteres(): void
+    {
+        $this->assertSame('Moveu o status de OS ID 3 para cima (Aberto)', osStatusAuditoriaTexto('Moveu o status de OS ID 3 para cima', ' (Aberto)'));
+        $this->assertSame('Sem acessório', osStatusAuditoriaTexto('Sem acessório'));
+
+        // O acessório é cortado com reticências, o principal fica inteiro.
+        $principal = 'Mudou ' . str_repeat('ã', 60);
+        $texto = osStatusAuditoriaTexto($principal, ' (' . str_repeat('é', 45) . ')');
+        $this->assertSame(100, mb_strlen($texto), 'Conta caracteres, não bytes.');
+        $this->assertStringStartsWith($principal . ' (éé', $texto);
+        $this->assertStringEndsWith('é…', $texto);
+
+        // Sem espaço útil para o acessório, ele sai por inteiro em vez de sobrar um toco.
+        $this->assertSame($principal . str_repeat('x', 31), osStatusAuditoriaTexto($principal . str_repeat('x', 31), ' (Aberto)'));
+
+        // Último recurso: um principal fora do limite (não acontece com dados validados) ainda cabe na coluna.
+        $longo = osStatusAuditoriaTexto(str_repeat('ç', 150), ' (Aberto)');
+        $this->assertSame(100, mb_strlen($longo));
+        $this->assertStringEndsWith('ç…', $longo);
+    }
 }
