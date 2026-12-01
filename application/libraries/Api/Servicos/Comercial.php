@@ -18,15 +18,24 @@ final class Comercial
         return (bool) $this->ctx->configuracao('control_estoque', false);
     }
 
-    /** @param  iterable<object>  $produtos  linhas com produtos_id e quantidade */
-    public function movimentarEstoque(iterable $produtos, string $operacao, string $motivo): void
+    /**
+     * Baixa ou devolve estoque, com o controle de estoque ligado.
+     *
+     * Na baixa de um item novo ($conferirSaldo), o UPDATE só passa com saldo:
+     * duas inclusões ao mesmo tempo não deixam o estoque negativo. Ao reabrir
+     * uma OS ou venda cancelada a baixa é a do painel (Os::editar,
+     * Vendas::editar): debita mesmo que o saldo fique negativo.
+     *
+     * @param  iterable<object>  $produtos  linhas com produtos_id e quantidade
+     */
+    public function movimentarEstoque(iterable $produtos, string $operacao, string $motivo, bool $conferirSaldo = true): void
     {
         if (! $this->controleDeEstoque()) {
             return;
         }
         $modelo = $this->ctx->modelo('Produtos_model');
         foreach ($produtos as $p) {
-            if ($operacao === '-') {
+            if ($operacao === '-' && $conferirSaldo) {
                 $db = $this->ctx->db();
                 if (! $db->query(
                     'UPDATE produtos SET estoque = estoque - ? WHERE idProdutos = ? AND estoque >= ?',

@@ -58,7 +58,7 @@ final class Ordens extends Modulo
                 ->erros(404),
 
             Rota::patch('/os/{id}', [self::class, 'atualizar'])->permissao('eOs')->tag($tag)
-                ->resumo('Altera os dados da OS', "Envie só o que muda. Mudar para `Cancelado` devolve os produtos ao estoque; sair de `Cancelado` volta a debitá-los. Toda troca de status entra no histórico.")
+                ->resumo('Altera os dados da OS', "Envie só o que muda. Mudar para `Cancelado` devolve os produtos ao estoque; sair de `Cancelado` volta a debitá-los, mesmo que o estoque fique negativo (como no painel). Toda troca de status entra no histórico.")
                 ->corpo(self::entrada()->semObrigatorios())
                 ->dados($os)
                 ->erros(403, 404),
@@ -292,7 +292,7 @@ final class Ordens extends Modulo
                 $comercial->movimentarEstoque($this->modelo()->getProdutos($id), '+', 'Motivo: Cancelamento da OS ' . $id);
             }
             if ($antes === 'cancelado' && $depois !== 'cancelado') {
-                $comercial->movimentarEstoque($this->modelo()->getProdutos($id), '-', 'Motivo: OS ' . $id . ' saiu de Cancelado');
+                $comercial->movimentarEstoque($this->modelo()->getProdutos($id), '-', 'Motivo: OS ' . $id . ' saiu de Cancelado', false);
             }
             $this->atualizarLinha('os', 'idOs', $id, $dados);
             $this->modelo()->registrarStatus($id, (string) $os->status, (string) $dados['status'], $this->ctx->titular()->id);

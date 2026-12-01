@@ -43,7 +43,7 @@ final class Vendas extends Modulo
                 ->erros(404),
 
             Rota::patch('/vendas/{id}', [self::class, 'atualizar'])->permissao('eVenda')->tag($tag)
-                ->resumo('Altera os dados da venda', 'Mudar para `Cancelado` devolve os produtos ao estoque; sair de `Cancelado` volta a debitá-los.')
+                ->resumo('Altera os dados da venda', 'Mudar para `Cancelado` devolve os produtos ao estoque; sair de `Cancelado` volta a debitá-los, mesmo que o estoque fique negativo (como no painel).')
                 ->corpo(self::entrada()->semObrigatorios())
                 ->dados($venda)
                 ->erros(403, 404),
@@ -169,7 +169,7 @@ final class Vendas extends Modulo
                 $comercial->movimentarEstoque($this->modelo()->getProdutos($id), '+', 'Motivo: Cancelamento da venda ' . $id);
             }
             if ($antes === 'cancelado' && $depois !== 'cancelado') {
-                $comercial->movimentarEstoque($this->modelo()->getProdutos($id), '-', 'Motivo: Venda ' . $id . ' saiu de Cancelado');
+                $comercial->movimentarEstoque($this->modelo()->getProdutos($id), '-', 'Motivo: Venda ' . $id . ' saiu de Cancelado', false);
             }
             $this->atualizarLinha('vendas', 'idVendas', $id, $dados);
         });
