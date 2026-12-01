@@ -257,18 +257,25 @@ final class Lancamentos extends Modulo
         }
 
         $dados['usuarios_id'] = $this->ctx->titular()->id;
-        $antes = (int) $this->db->select_max('idLancamentos')->get('lancamentos')->row('idLancamentos');
+        $linhas = $parcelamento['parcelas'] > 1 ? financeiroLinhasDoParcelamento($dados, $parcelamento, $dados['usuarios_id']) : [$dados];
         $modelo = $this->modelo();
-        $salvou = $parcelamento['parcelas'] > 1
-            ? $modelo->adicionarVarios(financeiroLinhasDoParcelamento($dados, $parcelamento, $dados['usuarios_id']))
-            : $modelo->adicionar($dados) !== null;
-        if (! $salvou) {
-            throw HttpErro::interno('Não foi possível gravar o lançamento.');
-        }
+        // Os ids vêm de cada inserção: com duas criações ao mesmo tempo, cada
+        // resposta traz só os próprios lançamentos (entrada e parcelas).
+        $ids = $this->transacao(static function () use ($modelo, $linhas): array {
+            $ids = [];
+            foreach ($linhas as $linha) {
+                $id = $modelo->adicionar($linha);
+                if ($id === null) {
+                    throw HttpErro::interno('Não foi possível gravar o lançamento.');
+                }
+                $ids[] = $id;
+            }
+
+            return $ids;
+        });
         $this->ctx->auditar('Adicionou um lançamento em Financeiro');
 
-        $criados = $this->consulta()->where('lancamentos.idLancamentos >', $antes)->where('lancamentos.usuarios_id', $dados['usuarios_id'])
-            ->order_by('lancamentos.idLancamentos', 'ASC')->get()->result();
+        $criados = $this->consulta()->where_in('lancamentos.idLancamentos', $ids)->order_by('lancamentos.idLancamentos', 'ASC')->get()->result();
 
         return Resposta::json(['data' => array_map([self::class, 'de'], $criados)], 201, ['Location' => $this->ctx->url('lancamentos/' . (int) ($criados[0]->idLancamentos ?? 0))]);
     }

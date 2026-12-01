@@ -22,7 +22,7 @@ final class ApiDocumentacaoTest extends MaposTestCase
         'POST /auth/logout', 'GET /auth/sessoes', 'DELETE /auth/sessoes', 'DELETE /auth/sessoes/{sessao}',
         'GET /conta', 'PUT /conta/senha', 'PATCH /conta/tema',
         'POST /conta/dois-fatores/configuracao', 'POST /conta/dois-fatores', 'POST /conta/dois-fatores/codigos', 'POST /conta/dois-fatores/desativar',
-        'GET /painel', 'GET /busca', 'GET /emitente',
+        'GET /painel', 'GET /busca',
     ];
 
     /** @return list<Rota> */

@@ -18,8 +18,8 @@ final class Administracao extends Modulo
     public static function rotas(): array
     {
         return [
-            Rota::get('/emitente', [self::class, 'emitente'])->tag('Emitente')
-                ->resumo('Dados da empresa', 'Qualquer usuário logado lê: o app usa nas telas e impressões. 404 enquanto não houver cadastro.')
+            Rota::get('/emitente', [self::class, 'emitente'])->permissao('cEmitente', 'vOs', 'vVenda')->tag('Emitente')
+                ->resumo('Dados da empresa', 'Para quem edita o emitente ou vê OS ou vendas: o app usa nas telas e impressões. 404 enquanto não houver cadastro.')
                 ->dados(self::schemaEmitente())
                 ->erros(404),
 
