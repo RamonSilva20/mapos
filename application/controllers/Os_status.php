@@ -108,17 +108,14 @@ class Os_status extends MY_Controller
 
                 if ($status === null) {
                     $id = $this->os_status_model->inserir($linha);
-                    $this->auditar("Cadastrou o status de OS \"{$linha['nome']}\" (ID {$id}, etapa {$linha['etapa']}).");
+                    $this->registrar("Cadastrou status de OS ID {$id}: \"{$linha['nome']}\" (" . (OS_ETAPAS[$linha['etapa']] ?? $linha['etapa']) . ')');
                     $this->session->set_flashdata('success', 'Status cadastrado.');
 
                     return redirect('os_status');
                 }
 
                 if ($this->os_status_model->atualizar($status->id, $linha)) {
-                    $mudancas = $this->mudancas($status, $linha);
-                    if ($mudancas !== '') {
-                        $this->auditar("Alterou o status de OS ID {$status->id}: {$mudancas}.");
-                    }
+                    $this->auditarMudancas($status, $linha);
                     $this->session->set_flashdata('success', 'Alterações salvas.');
 
                     return redirect('os_status');
@@ -180,7 +177,7 @@ class Os_status extends MY_Controller
         $status = $this->os_status_model->getById($id);
 
         if ($status && $this->os_status_model->mover($id, $direcao)) {
-            $this->auditar("Moveu o status de OS \"{$status->nome}\" (ID {$id}) para " . ($direcao === 'subir' ? 'cima' : 'baixo') . ' na ordem.');
+            $this->registrar("Moveu o status de OS ID {$id} para " . ($direcao === 'subir' ? 'cima' : 'baixo'), " (\"{$status->nome}\")");
         }
 
         return redirect('os_status');
@@ -210,7 +207,7 @@ class Os_status extends MY_Controller
         }
 
         if ($this->os_status_model->excluir($status->id)) {
-            $this->auditar("Excluiu o status de OS \"{$status->nome}\" (ID {$status->id}).");
+            $this->registrar("Excluiu o status de OS ID {$status->id}: \"{$status->nome}\"");
             $this->session->set_flashdata('success', 'Status excluído.');
         } else {
             $this->session->set_flashdata('error', 'Não foi possível excluir o status. Tente de novo.');
@@ -243,10 +240,14 @@ class Os_status extends MY_Controller
             return $this->gerenciar(['_geral' => 'Não foi possível salvar. Tente de novo.'], $valores);
         }
 
-        $rotulos = ['os_status_inicial' => 'status de uma OS nova', 'os_status_faturar' => 'status do Faturar'];
+        $rotulos = ['os_status_inicial' => 'de uma OS nova', 'os_status_faturar' => 'do Faturar'];
         foreach ($rotulos as $chave => $rotulo) {
             if ($antes[$chave] !== (int) $valores[$chave]) {
-                $this->auditar("Alterou o {$rotulo}: \"" . (osStatusPorId($antes[$chave])->nome ?? $antes[$chave]) . '" → "' . osStatusPorId($valores[$chave])->nome . '".');
+                $this->registrarTroca(
+                    "Alterou o status {$rotulo} para \"" . (osStatusPorId($valores[$chave])->nome ?? $valores[$chave]) . '"',
+                    "Status anterior {$rotulo}",
+                    osStatusPorId($antes[$chave])->nome ?? "ID {$antes[$chave]}",
+                );
             }
         }
         $this->session->set_flashdata('success', 'Regras salvas.');
@@ -284,17 +285,56 @@ class Os_status extends MY_Controller
         return osStatusFaturarId($this->data['configuration']['os_status_faturar'] ?? null);
     }
 
-    /** "nome: A → B, cor: x → y" dos campos que mudaram, para a Auditoria. */
-    private function mudancas(object $antes, array $depois): string
+    /**
+     * Um registro na Auditoria por campo que mudou, com o rótulo da etapa e da
+     * cor (o que a tela mostra) e sim/não nos campos de marcar. O nome do
+     * status vai como contexto, cortado se faltar espaço (osStatusAuditoriaTexto).
+     *
+     * @param  array{nome: string, etapa: string, cor: string, listar: int, ativo: int}  $depois
+     */
+    private function auditarMudancas(object $antes, array $depois): void
     {
-        $partes = [];
-        foreach ($depois as $campo => $valor) {
-            $anterior = is_bool($antes->{$campo}) ? (int) $antes->{$campo} : $antes->{$campo};
-            if ((string) $anterior !== (string) $valor) {
-                $partes[] = "{$campo}: {$anterior} → {$valor}";
-            }
+        $id = (int) $antes->id;
+        $contexto = " (\"{$depois['nome']}\")";
+
+        if ($antes->nome !== $depois['nome']) {
+            $this->registrarTroca("Renomeou o status de OS ID {$id} para \"{$depois['nome']}\"", "Nome anterior do status de OS ID {$id}", $antes->nome);
+        }
+        if ($antes->etapa !== $depois['etapa']) {
+            $this->registrar("Etapa do status de OS ID {$id}: " . (OS_ETAPAS[$antes->etapa] ?? $antes->etapa) . ' → ' . (OS_ETAPAS[$depois['etapa']] ?? $depois['etapa']), $contexto);
+        }
+        if ($antes->cor !== $depois['cor']) {
+            $this->registrar("Cor do status de OS ID {$id}: " . (OS_STATUS_CORES_ROTULOS[$antes->cor] ?? $antes->cor) . ' → ' . (OS_STATUS_CORES_ROTULOS[$depois['cor']] ?? $depois['cor']), $contexto);
+        }
+        if ((bool) $antes->listar !== (bool) $depois['listar']) {
+            $this->registrar("Listagem sem filtro do status de OS ID {$id}: " . ($antes->listar ? 'sim' : 'não') . ' → ' . ($depois['listar'] ? 'sim' : 'não'), $contexto);
+        }
+        if ((bool) $antes->ativo !== (bool) $depois['ativo']) {
+            $this->registrar(($depois['ativo'] ? 'Ativou' : 'Desativou') . " o status de OS ID {$id}", $contexto);
+        }
+    }
+
+    /** Registra na Auditoria um texto que sempre cabe em logs.tarefa (osStatusAuditoriaTexto). */
+    private function registrar(string $principal, string $acessorio = ''): void
+    {
+        $this->auditar(osStatusAuditoriaTexto($principal, $acessorio));
+    }
+
+    /**
+     * Registra um valor que mudou: o novo no principal e o antigo junto
+     * ("(era ...)") se os dois couberem em 100 caracteres; senão o antigo vai
+     * em um segundo registro, para nenhum dos dois ser cortado.
+     */
+    private function registrarTroca(string $principal, string $rotuloDoAnterior, string $anterior): void
+    {
+        $completo = $principal . " (era \"{$anterior}\")";
+        if (mb_strlen($completo) <= OS_STATUS_AUDITORIA_LIMITE) {
+            $this->registrar($completo);
+
+            return;
         }
 
-        return implode(', ', $partes);
+        $this->registrar($principal);
+        $this->registrar("{$rotuloDoAnterior}: \"{$anterior}\"");
     }
 }

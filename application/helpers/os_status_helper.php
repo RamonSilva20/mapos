@@ -631,6 +631,35 @@ if (! function_exists('osStatusOpcoesDaRegra')) {
     }
 }
 
+if (! defined('OS_STATUS_AUDITORIA_LIMITE')) {
+    /** Tamanho de logs.tarefa (VARCHAR(100)): o MySQL corta em silêncio o que passar disso. */
+    define('OS_STATUS_AUDITORIA_LIMITE', 100);
+}
+
+if (! function_exists('osStatusAuditoriaTexto')) {
+    /**
+     * Texto de um registro da Auditoria que cabe em logs.tarefa. O principal
+     * (o que mudou, o id, o valor novo) fica sempre inteiro; o acessório é só
+     * contexto (o nome do status) e entra inteiro se couber, cortado com "…" se
+     * sobrar espaço útil, e some se não sobrar. Um principal acima do limite
+     * (não acontece com dados validados) é cortado no fim, para nunca chegar
+     * ao banco maior que a coluna.
+     */
+    function osStatusAuditoriaTexto(string $principal, string $acessorio = ''): string
+    {
+        $sobra = OS_STATUS_AUDITORIA_LIMITE - mb_strlen($principal);
+
+        if ($sobra < 0) {
+            return mb_substr($principal, 0, OS_STATUS_AUDITORIA_LIMITE - 1) . '…';
+        }
+        if (mb_strlen($acessorio) <= $sobra) {
+            return $principal . $acessorio;
+        }
+
+        return $sobra >= 10 ? $principal . mb_substr($acessorio, 0, $sobra - 1) . '…' : $principal;
+    }
+}
+
 if (! function_exists('osStatusAoDesfaturar')) {
     /**
      * Status de uma OS quando a fatura dela é excluída. Se a última mudança
