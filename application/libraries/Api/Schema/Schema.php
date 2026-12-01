@@ -720,7 +720,7 @@ final class Schema
         if ($this->enum !== null) {
             // Em OpenAPI 3.1 type e enum valem juntos: o enum de um campo
             // anulável precisa listar o null, senão a resposta nula viola o contrato.
-            $saida['enum'] = $this->anulavel && ! in_array(null, $this->enum, true) ? [...$this->enum, null] : $this->enum;
+            $saida['enum'] = $this->anulavel ? [...$this->enum, null] : $this->enum;
         }
         if ($this->expressao !== null) {
             $saida['pattern'] = trim($this->expressao, '/');

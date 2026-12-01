@@ -112,7 +112,7 @@ final class Contexto
         // são recusados); o resto vem do registro atual.
         $this->corpo = $this->validar($this->rota->corpo->comObrigatoriosEnviados($conhecidos), array_replace($atual, $enviado), $this->rota->multipart);
 
-        return [$this->corpo, array_values($conhecidos)];
+        return [$this->corpo, $conhecidos];
     }
 
     /** @return array<string, mixed> */

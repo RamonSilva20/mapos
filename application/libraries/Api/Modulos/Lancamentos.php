@@ -261,17 +261,15 @@ final class Lancamentos extends Modulo
         $modelo = $this->modelo();
         // Os ids vêm de cada inserção: com duas criações ao mesmo tempo, cada
         // resposta traz só os próprios lançamentos (entrada e parcelas).
-        $ids = $this->transacao(static function () use ($modelo, $linhas): array {
-            $ids = [];
+        $ids = [];
+        $this->transacao(function () use ($modelo, $linhas, &$ids): void {
             foreach ($linhas as $linha) {
                 $id = $modelo->adicionar($linha);
                 if ($id === null) {
                     throw HttpErro::interno('Não foi possível gravar o lançamento.');
                 }
-                $ids[] = $id;
+                $ids[] = (int) $id;
             }
-
-            return $ids;
         });
         $this->ctx->auditar('Adicionou um lançamento em Financeiro');
 

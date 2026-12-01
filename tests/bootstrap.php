@@ -90,15 +90,24 @@ if (! class_exists('CI_Controller', false)) {
 }
 
 // Os models usam $this->db, que o CI_Model real busca na instância do
-// framework. O stub expõe $db para o teste injetar o SQLite.
+// framework. O stub expõe $db para o teste injetar o SQLite. Como o real, o
+// resto ($this->load, $this->session, outro model) vem da instância do
+// framework: aqui, a que o teste puser em CI_Model::$instancia (ApiCenario).
 if (! class_exists('CI_Model', false)) {
     class CI_Model
     {
         /** @var object */
         public $db;
 
+        public static ?object $instancia = null;
+
         public function __construct()
         {
+        }
+
+        public function __get($chave)
+        {
+            return self::$instancia?->{$chave};
         }
     }
 }
