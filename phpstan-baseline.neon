@@ -223,24 +223,6 @@ parameters:
 			path: application/helpers/captcha_helper.php
 
 		-
-			message: '#^Variable \$arr might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: application/helpers/codegen_helper.php
-
-		-
-			message: '#^PHPDoc tag @param has invalid value \(bool	whether or not the content is an image file\)\: Unexpected token "whether", expected variable at offset 56 on line 5$#'
-			identifier: phpDoc.parseError
-			count: 1
-			path: application/helpers/security_helper.php
-
-		-
-			message: '#^PHPDoc tag @param has invalid value \(string\)\: Unexpected token "\\n \* ", expected variable at offset 40 on line 4$#'
-			identifier: phpDoc.parseError
-			count: 1
-			path: application/helpers/security_helper.php
-
-		-
 			message: '#^Binary operation "\*" between string and int\<1, 11\> results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1
@@ -395,48 +377,6 @@ parameters:
 			identifier: arguments.count
 			count: 1
 			path: application/libraries/MY_Email.php
-
-		-
-			message: '#^Call to function is_array\(\) with string\|null will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: application/libraries/Sqltoci.php
-
-		-
-			message: '#^Default value of the parameter \#1 \$params \(array\) of method Sqltoci\:\:init_config\(\) is incompatible with type type\.$#'
-			identifier: parameter.defaultValue
-			count: 1
-			path: application/libraries/Sqltoci.php
-
-		-
-			message: '#^Iterating over an object of an unknown class type\.$#'
-			identifier: class.notFound
-			count: 1
-			path: application/libraries/Sqltoci.php
-
-		-
-			message: '#^Method Sqltoci\:\:generate\(\) should return bool\|string but empty return statement found\.$#'
-			identifier: return.empty
-			count: 2
-			path: application/libraries/Sqltoci.php
-
-		-
-			message: '#^Parameter \#1 \$value of function count expects array\|Countable, type given\.$#'
-			identifier: argument.type
-			count: 1
-			path: application/libraries/Sqltoci.php
-
-		-
-			message: '#^Parameter \$params of method Sqltoci\:\:init_config\(\) has invalid type type\.$#'
-			identifier: class.notFound
-			count: 1
-			path: application/libraries/Sqltoci.php
-
-		-
-			message: '#^Property Sqltoci\:\:\$ci \(object\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
-			count: 1
-			path: application/libraries/Sqltoci.php
 
 		-
 			message: '#^Call to an undefined method Conecte_model\:\:valorTotalOS\(\)\.$#'

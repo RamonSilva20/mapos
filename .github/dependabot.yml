@@ -70,7 +70,6 @@ updates:
           - '!friendsofphp/php-cs-fixer'
           - '!phpstan/phpstan'
           - '!phpunit/phpunit'
-          - '!symfony/var-dumper'
           - '!fakerphp/faker'
 
   # npm fica comentado de propósito.
