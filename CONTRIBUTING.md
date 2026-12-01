@@ -216,7 +216,7 @@ O tema é configurado por `app_tema_modo` (`claro`, `escuro` ou `sistema`). O la
 
 ### Bibliotecas de JavaScript
 
-As bibliotecas de JS da v5 (Alpine.js, Tom Select, flatpickr, IMask, SweetAlert2, Chart.js e FullCalendar) são instaladas pelo npm, com versão fixa no `package.json`. O `npm run build` também roda o `build:vendor` (`scripts/build-vendor.mjs`), que copia os arquivos de navegador e a licença de cada uma para `assets/vendor/<lib>/`, pasta commitada pelo mesmo motivo do CSS. As versões copiadas ficam em `assets/vendor/versions.json`.
+As bibliotecas de JS da v5 (Chart.js e FullCalendar) são instaladas pelo npm, com versão fixa no `package.json`. O `npm run build` também roda o `build:vendor` (`scripts/build-vendor.mjs`), que copia os arquivos de navegador e a licença de cada uma para `assets/vendor/<lib>/`, pasta commitada pelo mesmo motivo do CSS. As versões copiadas ficam em `assets/vendor/versions.json`.
 
 O `assets/vendor` é inteiro gerado pelo script: não edite nada lá dentro à mão. Para atualizar uma biblioteca:
 

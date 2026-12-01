@@ -105,8 +105,3 @@ updates:
   #       patterns:
   #         - 'chart.js'
   #         - 'fullcalendar*'
-  #     form:
-  #       patterns:
-  #         - 'imask'
-  #         - 'flatpickr'
-  #         - 'tom-select*'
