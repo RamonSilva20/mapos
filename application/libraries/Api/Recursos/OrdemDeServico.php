@@ -9,9 +9,15 @@ final class OrdemDeServico
 {
     private static array $cache = [];
 
+    /**
+     * Nomes de todos os status de OS (ativos e inativos), na ordem do cadastro
+     * (tabela os_status). Uma OS antiga pode estar num status inativo.
+     *
+     * @return list<string>
+     */
     public static function status(): array
     {
-        return array_keys(OS_STATUS_VARIANTES);
+        return array_map(static fn (object $s): string => $s->nome, osStatusLista());
     }
 
     public static function schemaDesconto(): Schema
@@ -164,12 +170,13 @@ final class OrdemDeServico
         $servicos = "(SELECT COALESCE(SUM({$valorServico}), 0) FROM servicos_os LEFT JOIN servicos ON servicos.idServicos = servicos_os.servicos_id WHERE servicos_os.os_id = os.idOs)";
 
         return $db
-            ->select('os.idOs, os.dataInicial, os.dataFinal, os.descricaoProduto, os.status, os.faturado, os.valor_desconto, os.clientes_id, os.usuarios_id, clientes.nomeCliente, usuarios.nome AS responsavel')
+            ->select('os.idOs, os.dataInicial, os.dataFinal, os.descricaoProduto, os.status_id, ' . OS_STATUS_CAMPOS . ', os.faturado, os.valor_desconto, os.clientes_id, os.usuarios_id, clientes.nomeCliente, usuarios.nome AS responsavel')
             ->select($produtos . ' AS totalProdutos', false)
             ->select($servicos . ' AS totalServicos', false)
             ->from('os')
             ->join('clientes', 'clientes.idClientes = os.clientes_id', 'left')
-            ->join('usuarios', 'usuarios.idUsuarios = os.usuarios_id', 'left');
+            ->join('usuarios', 'usuarios.idUsuarios = os.usuarios_id', 'left')
+            ->join('os_status', 'os_status.id = os.status_id', 'left');
     }
 
     public static function resumoDe(object $linha): array
@@ -206,7 +213,7 @@ final class OrdemDeServico
             'data_inicial' => Valor::data($os->dataInicial),
             'data_final' => Valor::data($os->dataFinal),
             'garantia_dias' => Valor::inteiroOuNulo($os->garantia),
-            'garantia_ate' => osVencimentoGarantia($os->dataFinal, $os->garantia, $os->status),
+            'garantia_ate' => osVencimentoGarantia($os->dataFinal, $os->garantia, $os),
             'termo_garantia' => $os->garantias_id ? ['id' => (int) $os->garantias_id, 'referencia' => Valor::textoOuNulo($os->refGarantia ?? null)] : null,
             'descricao_produto' => Valor::textoDoEditor($os->descricaoProduto),
             'defeito' => Valor::textoDoEditor($os->defeito),

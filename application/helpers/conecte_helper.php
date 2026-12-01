@@ -45,7 +45,7 @@ if (! function_exists('conecteGarantiaOsPill')) {
      */
     function conecteGarantiaOsPill(object $os, ?string $hoje = null): ?array
     {
-        return vendaGarantiaPill(osVencimentoGarantia($os->dataFinal ?? null, $os->garantia ?? null, $os->status ?? null), $hoje);
+        return vendaGarantiaPill(osVencimentoGarantia($os->dataFinal ?? null, $os->garantia ?? null, $os), $hoje);
     }
 }
 
@@ -202,7 +202,7 @@ if (! function_exists('conecteColunasCompras')) {
 
             return $pill === null ? '—' : component('pill-status', $pill);
         }];
-        $colunas[] = ['label' => 'Status', 'nowrap' => true, 'render' => fn ($v) => component('pill-status', osStatusPill($v->status))];
+        $colunas[] = ['label' => 'Status', 'nowrap' => true, 'render' => fn ($v) => component('pill-status', vendaStatusPill($v->status))];
         $colunas[] = ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($v) use ($completa) {
             $acoes = [component('button', ['label' => 'Ver venda #' . (int) $v->idVendas, 'icon' => 'eye', 'icon_only' => true, 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('mine/visualizarCompra/' . (int) $v->idVendas)])];
             if ($completa) {

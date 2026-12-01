@@ -262,9 +262,13 @@ final class OsTelaTest extends MaposTestCase
 
     public function testVencimentoDaGarantiaEOpcoesDeCobranca(): void
     {
-        $this->assertSame('2026-11-09', osVencimentoGarantia('2026-10-10', '30', 'Finalizado'));
-        $this->assertNull(osVencimentoGarantia('2026-10-10', '30', 'Aberto'), 'A garantia só corre depois de finalizada.');
-        $this->assertNull(osVencimentoGarantia('2026-10-10', '', 'Faturado'));
+        $os = static fn (string $etapa, int $faturado = 0): object => (object) ['status_etapa' => $etapa, 'faturado' => $faturado];
+        $this->assertSame('2026-11-09', osVencimentoGarantia('2026-10-10', '30', $os('finalizada')));
+        $this->assertSame('2026-11-09', osVencimentoGarantia('2026-10-10', '30', $os('faturada')));
+        $this->assertNull(osVencimentoGarantia('2026-10-10', '30', $os('aberta')), 'A garantia só corre depois de finalizada.');
+        $this->assertSame('2026-11-09', osVencimentoGarantia('2026-10-10', '30', $os('aberta', 1)), 'Faturada (com o Faturar indo para outro status), a garantia corre.');
+        $this->assertNull(osVencimentoGarantia('2026-10-10', '', $os('faturada')));
+        $this->assertSame('2026-11-09', osVencimentoGarantia('2026-10-10', '30', (object) ['status' => 'Finalizado', 'faturado' => 0]), 'Sem a etapa na linha, pelo nome (lista padrão).');
 
         $opcoes = osOpcoesDeCobranca([
             'asaas' => ['name' => 'Asaas', 'library_name' => 'Asaas', 'payment_methods' => [['name' => 'Boleto', 'value' => 'boleto'], ['name' => 'Link', 'value' => 'link']]],
@@ -280,7 +284,7 @@ final class OsTelaTest extends MaposTestCase
         $this->db->query('CREATE TABLE clientes (idClientes INTEGER PRIMARY KEY AUTOINCREMENT, nomeCliente TEXT, celular TEXT, telefone TEXT, contato TEXT, email TEXT, documento TEXT)');
         $this->db->query('CREATE TABLE usuarios (idUsuarios INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT, telefone TEXT, email TEXT, situacao INTEGER)');
         $this->db->query('CREATE TABLE garantias (idGarantias INTEGER PRIMARY KEY AUTOINCREMENT, refGarantia TEXT, textoGarantia TEXT)');
-        $this->db->query('CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, clientes_id INTEGER, usuarios_id INTEGER, garantias_id INTEGER, status TEXT, faturado INTEGER DEFAULT 0,
+        $this->db->query('CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, clientes_id INTEGER, usuarios_id INTEGER, garantias_id INTEGER, status_id INTEGER, faturado INTEGER DEFAULT 0,
             desconto REAL DEFAULT 0, valor_desconto REAL DEFAULT 0, tipo_desconto TEXT, valorTotal REAL, lancamento INTEGER, dataInicial TEXT, dataFinal TEXT, garantia TEXT,
             descricaoProduto TEXT, defeito TEXT, observacoes TEXT, laudoTecnico TEXT)');
         $this->db->query('CREATE TABLE produtos (idProdutos INTEGER PRIMARY KEY AUTOINCREMENT, descricao TEXT, precoVenda REAL, estoque INTEGER)');
@@ -291,12 +295,13 @@ final class OsTelaTest extends MaposTestCase
         $this->db->query('CREATE TABLE lancamentos (idLancamentos INTEGER PRIMARY KEY AUTOINCREMENT, descricao TEXT, valor REAL, tipo_desconto TEXT, desconto REAL, valor_desconto REAL,
             clientes_id INTEGER, cliente_fornecedor TEXT, data_vencimento TEXT, data_pagamento TEXT, baixado INTEGER, forma_pgto TEXT, tipo TEXT, observacoes TEXT, usuarios_id INTEGER)');
         if ($historico) {
-            $this->db->query('CREATE TABLE os_historico (idHistorico INTEGER PRIMARY KEY AUTOINCREMENT, os_id INTEGER, status_anterior TEXT, status_novo TEXT, usuarios_id INTEGER, data_hora TEXT)');
+            $this->db->query('CREATE TABLE os_historico (idHistorico INTEGER PRIMARY KEY AUTOINCREMENT, os_id INTEGER, status_anterior_id INTEGER, status_novo_id INTEGER, usuarios_id INTEGER, data_hora TEXT, origem TEXT)');
         }
 
         $this->db->query("INSERT INTO clientes (nomeCliente, celular) VALUES ('Ana', '11999998888')");
         $this->db->query("INSERT INTO usuarios (nome, situacao) VALUES ('Técnico', 1)");
-        $this->db->query("INSERT INTO os (clientes_id, usuarios_id, status) VALUES (1, 1, 'Aberto'), (1, 1, 'Aberto')");
+        OsStatusTabela::criar($this->db);
+        $this->db->query('INSERT INTO os (clientes_id, usuarios_id, status_id) VALUES (1, 1, 3), (1, 1, 3)');
         $this->db->query("INSERT INTO produtos (descricao, precoVenda, estoque) VALUES ('Tela', 100, 10)");
         $this->db->query("INSERT INTO servicos (nome, preco) VALUES ('Mão de obra', 50)");
         // OS 1: produto (3 × 100) e serviço; OS 2: um produto.
@@ -351,13 +356,19 @@ final class OsTelaTest extends MaposTestCase
         $this->criarBanco();
         $model = $this->model();
 
-        $model->registrarStatus(1, null, 'Aberto', 1);
-        $model->registrarStatus(1, 'Aberto', 'Aberto', 1);
-        $model->registrarStatus(1, 'Aberto', 'Em Andamento', null);
+        $aberto = OsStatusTabela::id('Aberto');
+        $emAndamento = OsStatusTabela::id('Em Andamento');
+        $model->registrarStatus(1, null, $aberto, 1);
+        $model->registrarStatus(1, $aberto, $aberto, 1);
+        $model->registrarStatus(1, $aberto, $emAndamento, null, 'cliente');
 
         $historico = $model->getHistorico(1);
         $this->assertCount(2, $historico, 'Status igual ao anterior não registra.');
         $this->assertSame('Em Andamento', $historico[0]->status_novo);
+        $this->assertSame('Aberto', $historico[0]->status_anterior, 'Os nomes vêm do JOIN com os_status.');
+        $this->assertSame('progress', $historico[0]->status_novo_cor);
+        $this->assertSame('cliente', $historico[0]->origem);
+        $this->assertSame('painel', $historico[1]->origem);
         $this->assertNull($historico[0]->autor, 'Sem usuário: aberta pelo cliente.');
         $this->assertSame('Técnico', $historico[1]->autor);
         $this->assertSame([], $model->getHistorico(2));
@@ -369,7 +380,7 @@ final class OsTelaTest extends MaposTestCase
         $model = $this->model();
 
         $this->assertFalse($model->historicoDisponivel());
-        $model->registrarStatus(1, null, 'Aberto', 1);
+        $model->registrarStatus(1, null, OsStatusTabela::id('Aberto'), 1);
         $this->assertSame([], $model->getHistorico(1));
     }
 
@@ -1110,12 +1121,13 @@ final class OsTelaTest extends MaposTestCase
 
         $os = $this->db->query('SELECT * FROM os WHERE idOs = 1')->row();
         $this->assertSame(1, (int) $os->faturado);
-        $this->assertSame('Faturado', $os->status);
+        $this->assertSame(OsStatusTabela::id('Faturado'), (int) $os->status_id, 'Sem configurar, o Faturar continua indo para Faturado.');
         $this->assertSame((int) $lancamento->idLancamentos, (int) $os->lancamento, 'os.lancamento passa a ser preenchido.');
 
         $historico = $this->db->query('SELECT * FROM os_historico')->row();
-        $this->assertSame('Aberto', $historico->status_anterior);
-        $this->assertSame('Faturado', $historico->status_novo);
+        $this->assertSame(OsStatusTabela::id('Aberto'), (int) $historico->status_anterior_id);
+        $this->assertSame(OsStatusTabela::id('Faturado'), (int) $historico->status_novo_id);
+        $this->assertSame('faturamento', $historico->origem);
         $this->assertSame(7, (int) $historico->usuarios_id);
     }
 

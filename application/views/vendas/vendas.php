@@ -28,7 +28,7 @@ $colunas = [
 
         return $garantia !== null ? component('pill-status', $garantia) : 'Sem garantia';
     }],
-    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($v) => component('pill-status', osStatusPill($v->status))],
+    ['label' => 'Status', 'nowrap' => true, 'render' => fn ($v) => component('pill-status', vendaStatusPill($v->status))],
     ['label' => 'Total', 'align' => 'right', 'nowrap' => true, 'render' => fn ($v) => dinheiro($v->total)],
     ['label' => 'Ações', 'align' => 'right', 'nowrap' => true, 'render' => function ($v) use ($pode, $controle_edicao) {
         $numero = 'venda ' . $v->idVendas;
@@ -92,7 +92,7 @@ $resumo = ($total === 1 ? '1 venda' : number_format($total, 0, ',', '.') . ' ven
             'name' => 'status',
             'label' => 'Status',
             'placeholder' => 'Todos',
-            'options' => ['abertas' => 'Em aberto (todas)'] + array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES)),
+            'options' => ['abertas' => 'Em aberto (todas)'] + array_combine(array_keys(VENDA_STATUS_VARIANTES), array_keys(VENDA_STATUS_VARIANTES)),
             'selected' => $filtros['status'] ?? null,
         ]) ?>
         <?= component('input', [

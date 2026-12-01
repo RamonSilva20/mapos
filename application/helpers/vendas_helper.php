@@ -85,7 +85,7 @@ if (! function_exists('vendaDadosDoFormulario')) {
         }
 
         $status = $texto('status');
-        if (! array_key_exists($status, OS_STATUS_VARIANTES)) {
+        if (! array_key_exists($status, VENDA_STATUS_VARIANTES)) {
             $erros['status'] = 'Escolha um status da lista.';
         }
 

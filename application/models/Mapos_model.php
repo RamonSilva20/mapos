@@ -104,9 +104,11 @@ class Mapos_model extends CI_Model
         $this->db->limit(15);
         $data['clientes'] = $this->db->get('clientes')->result();
 
-        // buscando os
-        $this->db->like('idOs', $termo);
-        $this->db->or_like('descricaoProduto', $termo);
+        // buscando os (com o nome, a etapa e a cor do status, do JOIN com os_status)
+        $this->db->select('os.*, ' . OS_STATUS_CAMPOS);
+        osStatusJuntar($this->db);
+        $this->db->like('os.idOs', $termo);
+        $this->db->or_like('os.descricaoProduto', $termo);
         $this->db->limit(15);
         $data['os'] = $this->db->get('os')->result();
 
@@ -138,8 +140,9 @@ class Mapos_model extends CI_Model
             ->group_start()->like('nomeCliente', $termo)->or_like('documento', $termo)->or_like('telefone', $termo)->or_like('celular', $termo)->group_end()
             ->order_by('nomeCliente')->limit($limite)->get('clientes')->result();
 
-        $dados['os'] = $this->db->select('os.idOs, os.status, clientes.nomeCliente')
+        $dados['os'] = $this->db->select('os.idOs, ' . OS_STATUS_CAMPOS . ', clientes.nomeCliente')
             ->join('clientes', 'clientes.idClientes = os.clientes_id', 'left')
+            ->join('os_status', 'os_status.id = os.status_id', 'left')
             ->group_start()->like('os.idOs', $termo)->or_like('clientes.nomeCliente', $termo)->or_like('os.descricaoProduto', $termo)->group_end()
             ->order_by('os.idOs', 'DESC')->limit($limite)->get('os')->result();
 
@@ -181,28 +184,6 @@ class Mapos_model extends CI_Model
         return $this->db->count_all($table);
     }
     
-    public function getOsAbertas()
-    {
-        $this->db->select('os.*, clientes.nomeCliente');
-        $this->db->from('os');
-        $this->db->join('clientes', 'clientes.idClientes = os.clientes_id');
-        $this->db->where('os.status', 'Aberto');
-        $this->db->limit(10);
-
-        return $this->db->get()->result();
-    }
-
-    public function getOsAndamento()
-    {
-        $this->db->select('os.*, clientes.nomeCliente');
-        $this->db->from('os');
-        $this->db->join('clientes', 'clientes.idClientes = os.clientes_id');
-        $this->db->where('os.status', 'Em Andamento');
-        $this->db->limit(10);
-
-        return $this->db->get()->result();
-    }
-    
     /*
      * Painel inicial da v5 (#2847).
      */
@@ -218,8 +199,17 @@ class Mapos_model extends CI_Model
             throw new InvalidArgumentException("Tabela sem status no painel: {$tabela}");
         }
 
+        // Nas OS o nome vem de os_status (os.status_id); nas vendas, da coluna status.
+        if ($tabela === 'os') {
+            $this->db->select('os_status.nome AS status, COUNT(*) AS total', false)->from('os');
+            osStatusJuntar($this->db);
+            $this->db->group_by('os_status.nome');
+        } else {
+            $this->db->select('status, COUNT(*) AS total')->from('vendas')->group_by('status');
+        }
+
         $contagem = [];
-        foreach ($this->db->select('status, COUNT(*) AS total')->group_by('status')->get($tabela)->result() as $linha) {
+        foreach ($this->db->get()->result() as $linha) {
             $contagem[(string) $linha->status] = (int) $linha->total;
         }
 
@@ -248,14 +238,15 @@ class Mapos_model extends CI_Model
             . "COALESCE((SELECT SUM({$valorProduto}) FROM produtos_os WHERE produtos_os.os_id = os.idOs), 0) + "
             . "COALESCE((SELECT SUM({$valorServico}) FROM servicos_os WHERE servicos_os.os_id = os.idOs), 0) END";
 
-        $this->db->select("os.status AS status, COUNT(*) AS qtd, SUM({$valorOs}) AS valor", false)->from('os');
+        $this->db->select("os_status.nome AS status, COUNT(*) AS qtd, SUM({$valorOs}) AS valor", false)->from('os');
+        osStatusJuntar($this->db);
         if ($inicio !== null) {
             $this->db->where('os.dataInicial >=', $inicio);
         }
         if ($fim !== null) {
             $this->db->where('os.dataInicial <=', $fim);
         }
-        $this->db->group_by('os.status');
+        $this->db->group_by('os_status.nome');
 
         $resumo = [];
         foreach ($this->db->get()->result() as $linha) {
@@ -266,17 +257,18 @@ class Mapos_model extends CI_Model
     }
 
     /**
-     * OS nos status pedidos, da entrega mais próxima para a mais distante (sem
+     * OS nos status pedidos (nomes de os_status), da entrega mais próxima para a mais distante (sem
      * data de entrega no fim), para a lista do painel. Com $inicio/$fim, só as
      * abertas no intervalo (os.dataInicial), para a lista seguir o mês (#3037).
      */
     public function osParaPainel(array $status, int $limite, ?string $inicio = null, ?string $fim = null): array
     {
         $this->db
-            ->select('os.idOs, os.status, os.dataFinal, os.clientes_id, clientes.nomeCliente')
+            ->select('os.idOs, ' . OS_STATUS_CAMPOS . ', os.dataFinal, os.clientes_id, clientes.nomeCliente')
             ->from('os')
             ->join('clientes', 'clientes.idClientes = os.clientes_id', 'left')
-            ->where_in('os.status', $status);
+            ->join('os_status', 'os_status.id = os.status_id', 'left')
+            ->where_in('os_status.nome', $status !== [] ? $status : ['']);
         if ($inicio !== null) {
             $this->db->where('os.dataInicial >=', $inicio);
         }
@@ -337,6 +329,7 @@ class Mapos_model extends CI_Model
 
         $this->db->select(
             "os.*,
+            os_status.nome AS status, os_status.etapa AS status_etapa, os_status.cor AS status_cor,
             clientes.nomeCliente,
             COALESCE((SELECT SUM({$valorProduto}) FROM produtos_os WHERE produtos_os.os_id = os.idOs), 0) totalProdutos,
             COALESCE((SELECT SUM({$valorServico}) FROM servicos_os WHERE servicos_os.os_id = os.idOs), 0) totalServicos"
@@ -345,12 +338,13 @@ class Mapos_model extends CI_Model
         $this->db->join('clientes', 'clientes.idClientes = os.clientes_id');
         $this->db->join('produtos_os', 'produtos_os.os_id = os.idOs', 'left');
         $this->db->join('servicos_os', 'servicos_os.os_id = os.idOs', 'left');
+        osStatusJuntar($this->db);
         $this->db->where('os.dataFinal >=', $start);
         $this->db->where('os.dataFinal <=', $end);
-        $this->db->group_by('os.idOs');
+        $this->db->group_by(['os.idOs', 'os_status.nome', 'os_status.etapa', 'os_status.cor']);
 
         if (! empty($status)) {
-            $this->db->where('os.status', $status);
+            $this->db->where('os_status.nome', $status);
         }
 
         return $this->db->get()->result();

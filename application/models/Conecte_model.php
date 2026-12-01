@@ -30,9 +30,10 @@ class Conecte_model extends CI_Model
 
     public function getLastOs($cliente, int $limite = 10)
     {
-        $this->db->select('os.*, ' . self::USUARIO_CAMPOS_PUBLICOS);
+        $this->db->select('os.*, ' . OS_STATUS_CAMPOS . ', ' . self::USUARIO_CAMPOS_PUBLICOS);
         $this->db->from('os');
         $this->db->join('usuarios', 'os.usuarios_id = usuarios.idUsuarios', 'left');
+        osStatusJuntar($this->db);
         $this->db->where('clientes_id', $cliente);
         $this->db->limit($limite);
         $this->db->order_by('idOs', 'desc');
@@ -102,9 +103,10 @@ class Conecte_model extends CI_Model
     public function getOs($table, $fields, $where, $perpage, $start, $one, $array, $cliente)
     {
         // $fields costuma vir como '*', o que traria usuarios.senha pelo join.
-        $this->db->select($fields === '*' ? 'os.*, ' . self::USUARIO_CAMPOS_PUBLICOS : $fields);
+        $this->db->select($fields === '*' ? 'os.*, ' . OS_STATUS_CAMPOS . ', ' . self::USUARIO_CAMPOS_PUBLICOS : $fields);
         $this->db->from($table);
         $this->db->join('usuarios', 'os.usuarios_id = usuarios.idUsuarios', 'left');
+        osStatusJuntar($this->db);
         $this->db->where('clientes_id', $cliente);
         $this->db->limit($perpage, $start);
         $this->db->order_by('idOs', 'desc');
@@ -127,13 +129,13 @@ class Conecte_model extends CI_Model
     }
 
     /**
-     * OS do cliente que ainda não terminaram: nem finalizadas, nem faturadas,
-     * nem canceladas.
+     * OS do cliente que ainda não terminaram: fora das etapas finalizada,
+     * faturada e cancelada (como na v5, conta os orçamentos).
      */
     public function contarOsEmAndamento($cliente): int
     {
         return (int) $this->db->where('clientes_id', $cliente)
-            ->where_not_in('status', ['Finalizado', 'Faturado', 'Cancelado'])
+            ->where_not_in('status_id', osStatusIdsDasEtapas('finalizada', 'faturada', 'cancelada') ?: [0])
             ->count_all_results('os');
     }
 

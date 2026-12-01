@@ -51,11 +51,13 @@ $timelineAnel = [
 ?>
 <ol class="flex flex-col gap-6 border-l-2 border-border pl-6" aria-label="Histórico de status">
     <?php foreach ($historico as $i => $mudanca) {
-        $pill = osStatusPill($mudanca->status_novo);
+        $pill = osStatusPill($mudanca->status_novo, $mudanca->status_novo_cor ?? null);
         $variante = $pill['variant'] ?? 'neutral';
         $atual = $i === 0;
         $autor = $mudanca->autor ?? ($mudanca->usuarios_id === null ? 'Cliente, pela área do cliente' : 'Usuário removido');
         $quando = date('d/m/Y \à\s H:i', strtotime((string) $mudanca->data_hora));
+        // De onde veio a mudança (os_historico.origem): "ao faturar", "pelo aplicativo"...
+        $origem = OS_HISTORICO_ORIGENS[$mudanca->origem ?? 'painel'] ?? null;
         ?>
         <li class="relative">
             <span class="absolute top-1 <?= e($atual ? '-left-[2.05rem] size-4 ' . ($timelineAnel[$variante] ?? '') : '-left-[1.9rem] size-3') ?> rounded-full border-2 border-surface <?= e($timelineDot[$variante] ?? 'bg-neutral-ink') ?>" aria-hidden="true"></span>
@@ -69,7 +71,7 @@ $timelineAnel = [
                     <span class="text-caption text-muted">OS aberta</span>
                 <?php } ?>
             </div>
-            <p class="mt-1 text-caption text-muted"><?= e($autor . ' · ' . $quando) ?></p>
+            <p class="mt-1 text-caption text-muted"><?= e($autor . ($origem !== null ? ' ' . $origem : '') . ' · ' . $quando) ?></p>
         </li>
     <?php } ?>
 </ol>

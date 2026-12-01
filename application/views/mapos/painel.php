@@ -56,10 +56,11 @@ if ($pode['lancamentos'] && $pode['balanco'] && isset($balanco['saldo'], $ano) &
 // Cards clicáveis com acento de status (kpi-card, prop accent).
 $kpis = [];
 if ($pode['os']) {
-    $aguardando = (int) ($os_por_status['Aguardando Peças'] ?? 0);
+    // Etapa aguardando (na v5, "Aguardando Peças").
+    $aguardando = painelSomar($os_por_status, array_map(static fn (object $s): string => $s->nome, osStatusDasEtapas('aguardando')));
     $kpis[] = [
         'label' => 'OS em andamento',
-        'value' => painelSomar($os_por_status, PAINEL_OS_ANDAMENTO),
+        'value' => painelSomar($os_por_status, painelOsStatusDoGrupo('andamento')),
         'icon' => 'wrench',
         'accent' => 'progress',
         'href' => site_url('os') . listagemQuery(['status' => 'andamento']),
@@ -67,7 +68,7 @@ if ($pode['os']) {
     ];
     $kpis[] = [
         'label' => 'Orçamentos',
-        'value' => painelSomar($os_por_status, PAINEL_OS_ORCAMENTO),
+        'value' => painelSomar($os_por_status, painelOsStatusDoGrupo('orcamento')),
         'icon' => 'file-text',
         'accent' => 'info',
         'href' => site_url('os') . listagemQuery(['status' => 'orcamento']),
@@ -151,7 +152,7 @@ if ($pode['os']) {
                             'id' => 'agenda-status',
                             'label' => 'Status',
                             'placeholder' => 'Todos os status',
-                            'options' => array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES)),
+                            'options' => array_column(array_map(static fn (object $s): array => ['nome' => $s->nome], osStatusLista()), 'nome', 'nome'),
                             'attrs' => ['data-agenda-status' => true],
                         ]) ?>
                     </div>
@@ -239,7 +240,7 @@ if ($pode['os']) {
                     <?= component('button', ['label' => 'Ver todas', 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('os')]) ?>
                 </div>
                 <div role="tablist" aria-label="Status das ordens de serviço" data-painel-abas="os" data-painel-url="<?= e(site_url('mapos/painelOs')) ?>" class="mt-3 flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)] [scrollbar-width:none]">
-                    <?php foreach (painelStatusAbas(painelAbasStatus(PAINEL_OS_ABAS), $os_abas_contagem, $os_status_ativo) as $aba) { ?>
+                    <?php foreach (painelStatusAbas(painelAbasStatus(painelOsAbas(), painelOsCores()), $os_abas_contagem, $os_status_ativo) as $aba) { ?>
                         <button type="button" role="tab" id="aba-os-<?= e(md5($aba['status'])) ?>" aria-selected="<?= $aba['active'] ? 'true' : 'false' ?>" aria-controls="painel-lista-os" tabindex="<?= $aba['active'] ? '0' : '-1' ?>" data-painel-aba data-status="<?= e($aba['status']) ?>" class="relative inline-flex items-center gap-2 whitespace-nowrap rounded-t-md px-3.5 py-3 text-[0.9375rem] leading-tight font-medium text-muted hover:text-text aria-selected:font-semibold aria-selected:text-text after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-transparent aria-selected:after:bg-primary focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring">
                             <?= e($aba['status']) ?><span class="<?= e($contagemAbaClasse($aba['variante'])) ?>" data-painel-aba-contagem="<?= e($aba['status']) ?>"><?= e((string) $aba['count']) ?></span>
                         </button>
@@ -258,7 +259,7 @@ if ($pode['os']) {
                     <?= component('button', ['label' => 'Ver todas', 'variant' => 'ghost', 'size' => 'sm', 'href' => site_url('vendas')]) ?>
                 </div>
                 <div role="tablist" aria-label="Status das vendas" data-painel-abas="vendas" data-painel-url="<?= e(site_url('mapos/painelVendas')) ?>" class="mt-3 flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)] [scrollbar-width:none]">
-                    <?php foreach (painelStatusAbas(painelAbasStatus(PAINEL_VENDAS_ABAS), $vendas_por_status, $vendas_status_ativo) as $aba) { ?>
+                    <?php foreach (painelStatusAbas(painelAbasStatus(PAINEL_VENDAS_ABAS, VENDA_STATUS_VARIANTES), $vendas_por_status, $vendas_status_ativo) as $aba) { ?>
                         <button type="button" role="tab" id="aba-vendas-<?= e(md5($aba['status'])) ?>" aria-selected="<?= $aba['active'] ? 'true' : 'false' ?>" aria-controls="painel-lista-vendas" tabindex="<?= $aba['active'] ? '0' : '-1' ?>" data-painel-aba data-status="<?= e($aba['status']) ?>" class="relative inline-flex items-center gap-2 whitespace-nowrap rounded-t-md px-3.5 py-3 text-[0.9375rem] leading-tight font-medium text-muted hover:text-text aria-selected:font-semibold aria-selected:text-text after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-transparent aria-selected:after:bg-primary focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring">
                             <?= e($aba['status']) ?><span class="<?= e($contagemAbaClasse($aba['variante'])) ?>"><?= e((string) $aba['count']) ?></span>
                         </button>
@@ -338,7 +339,7 @@ if ($pode['os']) {
         // mostra o da OS clicada.
         'body' => [
             new HtmlSeguro('<div class="flex flex-col gap-3"><div>'),
-            array_map(static fn ($status) => component('pill-status', osStatusPill($status) + ['attrs' => ['data-agenda-pill' => $status, 'hidden' => true]]), array_keys(OS_STATUS_VARIANTES)),
+            array_map(static fn (object $s) => component('pill-status', osStatusPill($s->nome, $s->cor) + ['attrs' => ['data-agenda-pill' => $s->nome, 'hidden' => true]]), osStatusLista()),
             new HtmlSeguro('</div>'
             . '<dl class="grid gap-3 sm:grid-cols-2">'
             . '<div class="sm:col-span-2"><dt class="text-caption text-muted">Cliente</dt><dd class="text-body-md [overflow-wrap:anywhere] text-text" data-agenda-campo="cliente"></dd></div>'

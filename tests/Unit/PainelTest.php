@@ -33,8 +33,8 @@ final class PainelTest extends MaposTestCase
     {
         $porStatus = ['Aberto' => 2, 'Em Andamento' => 3, 'Aguardando Peças' => 1, 'Faturado' => 9];
 
-        $this->assertSame(6, painelSomar($porStatus, PAINEL_OS_ANDAMENTO));
-        $this->assertSame(0, painelSomar($porStatus, PAINEL_OS_ORCAMENTO));
+        $this->assertSame(6, painelSomar($porStatus, painelOsStatusDoGrupo('andamento')));
+        $this->assertSame(0, painelSomar($porStatus, painelOsStatusDoGrupo('orcamento')));
     }
 
     public function testBalancoTemOsDozeMesesEIgnoraOutroAno(): void
@@ -100,11 +100,33 @@ final class PainelTest extends MaposTestCase
 
     public function testAbasStatusSubconjuntoDeVariantes(): void
     {
-        $abas = painelAbasStatus(['Aberto', 'Finalizado', 'Inventado']);
+        $abas = painelAbasStatus(['Aberto', 'Finalizado', 'Inventado'], painelOsCores());
 
         $this->assertSame(['Aberto', 'Finalizado', 'Inventado'], array_keys($abas), 'Mantém a ordem pedida.');
-        $this->assertSame('neutral', $abas['Inventado'], 'Status fora de OS_STATUS_VARIANTES vai em neutral.');
-        $this->assertSame(OS_STATUS_VARIANTES['Aberto'], $abas['Aberto']);
+        $this->assertSame('neutral', $abas['Inventado'], 'Status fora do cadastro vai em neutral.');
+        $this->assertSame('success', $abas['Aberto']);
+        $this->assertSame('success', painelAbasStatus(['Aberto'], VENDA_STATUS_VARIANTES)['Aberto'], 'Nas vendas, a lista fixa.');
+    }
+
+    public function testAbasDeOsSaoOsStatusAtivosDasEtapasNaOrdemDoCadastro(): void
+    {
+        $this->assertSame(['Aberto', 'Aprovado', 'Em Andamento', 'Aguardando Peças', 'Finalizado'], painelOsAbas(), 'Igual à v5.');
+        $this->assertSame(['Aberto', 'Aprovado', 'Em Andamento', 'Aguardando Peças'], painelOsStatusDoGrupo('andamento'));
+        $this->assertSame(['Orçamento', 'Negociação'], painelOsStatusDoGrupo('orcamento'));
+
+        // Renomeado, reordenado e um desativado: as abas seguem o cadastro.
+        try {
+            osStatusDefinir([
+                ['id' => 3, 'nome' => 'Recebida', 'etapa' => 'aberta', 'cor' => 'success', 'ordem' => 2],
+                ['id' => 5, 'nome' => 'Na bancada', 'etapa' => 'em_andamento', 'cor' => 'progress', 'ordem' => 1],
+                ['id' => 4, 'nome' => 'Aprovado', 'etapa' => 'aberta', 'cor' => 'info', 'ordem' => 3, 'ativo' => 0],
+                ['id' => 7, 'nome' => 'Pronta', 'etapa' => 'finalizada', 'cor' => 'azulescuro', 'ordem' => 4],
+            ]);
+            $this->assertSame(['Na bancada', 'Recebida', 'Pronta'], painelOsAbas());
+            $this->assertSame(['Na bancada', 'Recebida', 'Aprovado'], painelOsStatusDoGrupo('andamento'), 'Os cards contam também os inativos.');
+        } finally {
+            osStatusDefinir(null);
+        }
     }
 
     public function testEventoDaAgendaSoComTextoETotalComDesconto(): void
@@ -160,6 +182,7 @@ final class PainelTest extends MaposTestCase
         $this->db->query("INSERT INTO os (status, dataInicial, dataFinal, clientes_id) VALUES
             ('Aberto', '2026-10-02', '2026-10-20', 1), ('Em Andamento', '2026-10-03', '2026-10-05', 2), ('Aguardando Peças', '2026-09-15', NULL, 1),
             ('Faturado', '2026-09-20', '2026-09-01', 1), ('Orçamento', '2026-10-10', '2026-10-01', 2), ('Aberto', '2026-10-05', '2026-10-05', 9)");
+        OsStatusTabela::converter($this->db);
         // Valores por status (#3037): OS 1 (Aberto) 100+50, OS 6 (Aberto) 200;
         // OS 4 (Faturado) com valor_desconto que prevalece sobre os itens.
         $this->db->query('UPDATE os SET valor_desconto = 500 WHERE idOs = 4');
@@ -234,10 +257,11 @@ final class PainelTest extends MaposTestCase
     {
         $this->banco();
 
-        $linhas = $this->mapos()->osParaPainel(PAINEL_OS_ANDAMENTO, 10);
+        $linhas = $this->mapos()->osParaPainel(painelOsStatusDoGrupo('andamento'), 10);
         $this->assertSame([6, 2, 1, 3], array_map('intval', array_column($linhas, 'idOs')), 'Mesma data: a OS mais nova primeiro; sem data no fim.');
         $this->assertNull($linhas[0]->nomeCliente, 'Cliente removido não some da lista.');
-        $this->assertCount(2, $this->mapos()->osParaPainel(PAINEL_OS_ANDAMENTO, 2));
+        $this->assertCount(2, $this->mapos()->osParaPainel(painelOsStatusDoGrupo('andamento'), 2));
+        $this->assertSame('progress', $linhas[1]->status_cor, 'A linha traz a cor do status (JOIN).');
     }
 
     public function testVendasEmAbertoDaMaisRecente(): void
@@ -367,7 +391,7 @@ final class PainelTest extends MaposTestCase
         $this->assertStringContainsString('Vencido · 01/10/2026', $html);
         $this->assertStringContainsString('Sem estoque', $html);
         $this->assertStringContainsString('id="agenda-os"', $html);
-        $this->assertSame(count(OS_STATUS_VARIANTES), substr_count($html, 'data-agenda-pill='));
+        $this->assertSame(count(osStatusLista()), substr_count($html, 'data-agenda-pill='));
         $this->assertStringContainsString('produtos?estoque=baixo', $html);
         $this->assertStringNotContainsString('bx-', $html);
         $this->assertStringNotContainsString(' style=', $html);
@@ -381,8 +405,9 @@ final class PainelTest extends MaposTestCase
         $this->assertStringContainsString('href="http://mapos.test/index.php/os?status=orcamento"', $html);
         $this->assertStringContainsString('href="http://mapos.test/index.php/vendas?status=abertas"', $html);
         $this->assertStringContainsString('href="http://mapos.test/index.php/financeiro/lancamentos?periodo=mes"', $html);
-        $this->assertSame(PAINEL_OS_ANDAMENTO, painelGrupoStatus('andamento'));
-        $this->assertSame(PAINEL_OS_ORCAMENTO, painelGrupoStatus('orcamento'));
+        $this->assertSame(['aberta', 'em_andamento', 'aguardando'], OS_STATUS_GRUPOS['andamento'], 'Os grupos de OS são por etapa.');
+        $this->assertSame(['orcamento'], OS_STATUS_GRUPOS['orcamento']);
+        $this->assertNull(painelGrupoStatus('andamento'), 'painelGrupoStatus ficou só para as vendas.');
         $this->assertSame(PAINEL_VENDAS_ABERTAS, painelGrupoStatus('abertas'));
         $this->assertNull(painelGrupoStatus('Aberto'));
     }
@@ -423,6 +448,6 @@ final class PainelTest extends MaposTestCase
         }
         $this->assertStringContainsString('painelEventoDaOs(', $calendario[0]);
         $this->assertStringNotContainsString('<b>', $calendario[0]);
-        $this->assertStringContainsString('array_keys(OS_STATUS_VARIANTES)', $calendario[0], 'O filtro de status só aceita os status de OS.');
+        $this->assertStringContainsString('osStatusLista()', $calendario[0], 'O filtro de status só aceita os status de OS.');
     }
 }

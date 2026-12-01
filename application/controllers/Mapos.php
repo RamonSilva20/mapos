@@ -56,7 +56,7 @@ class Mapos extends MY_Controller
             $painel['os_abas_contagem'] = $osAbasContagem;
             // A lista abre no status pedido na URL (fallback sem JS) ou no primeiro
             // que tem registro no mês.
-            $painel['os_status_ativo'] = painelStatusAtivo(painelAbasStatus(PAINEL_OS_ABAS), $osAbasContagem, $this->input->get('os_tab'));
+            $painel['os_status_ativo'] = painelStatusAtivo(painelAbasStatus(painelOsAbas(), painelOsCores()), $osAbasContagem, $this->input->get('os_tab'));
             $painel['os_lista'] = $this->mapos_model->osParaPainel([$painel['os_status_ativo']], 8, $intervaloOs['inicio'], $intervaloOs['fim']);
             $painel['acoes_os'] = ['ver' => $this->permite('vOs'), 'editar' => $this->permite('eOs'), 'imprimir' => $this->permite('vOs')];
         }
@@ -64,7 +64,7 @@ class Mapos extends MY_Controller
         if ($pode['vendas']) {
             $vendasPorStatus = $this->mapos_model->contarPorStatus('vendas');
             $painel['vendas_por_status'] = $vendasPorStatus;
-            $painel['vendas_status_ativo'] = painelStatusAtivo(painelAbasStatus(PAINEL_VENDAS_ABAS), $vendasPorStatus, $this->input->get('vendas_tab'));
+            $painel['vendas_status_ativo'] = painelStatusAtivo(painelAbasStatus(PAINEL_VENDAS_ABAS, VENDA_STATUS_VARIANTES), $vendasPorStatus, $this->input->get('vendas_tab'));
             $painel['vendas_lista'] = $this->mapos_model->vendasParaPainel([$painel['vendas_status_ativo']], 8);
             $painel['acoes_vendas'] = ['ver' => $this->permite('vVenda'), 'editar' => $this->permite('eVenda'), 'imprimir' => $this->permite('vVenda')];
         }
@@ -120,7 +120,7 @@ class Mapos extends MY_Controller
         }
 
         $this->load->helper(['os', 'painel']);
-        $status = listagemFiltros(['status' => PAINEL_OS_ABAS], $this->input->get())['status'] ?? null;
+        $status = listagemFiltros(['status' => painelOsAbas()], $this->input->get())['status'] ?? null;
 
         if ($status === null) {
             return $this->output
@@ -961,7 +961,7 @@ class Mapos extends MY_Controller
         }
         $this->load->model('os_model');
         // Status fora da lista é ignorado (mostra todos).
-        $status = listagemFiltros(['status' => array_keys(OS_STATUS_VARIANTES)], $this->input->get())['status'] ?? null;
+        $status = listagemFiltros(['status' => array_map(static fn (object $s): string => $s->nome, osStatusLista())], $this->input->get())['status'] ?? null;
         // O FullCalendar manda start/end em ISO 8601; sem eles (ou com lixo) a
         // consulta virava `dataFinal >= NULL` e quebrava com erro 500 (#2901).
         $start = dataIsoParaYmd($this->input->get('start'));

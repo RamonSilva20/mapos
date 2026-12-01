@@ -125,7 +125,10 @@ class Clientes_model extends CI_Model
     /** OS do cliente, das mais recentes para as mais antigas. */
     public function osDoCliente(int $id, int $limite, int $offset = 0): array
     {
-        return $this->db->where('clientes_id', $id)->order_by('idOs', 'desc')->limit($limite, $offset)->get('os')->result();
+        $this->db->select('os.*, ' . OS_STATUS_CAMPOS)->from('os');
+        osStatusJuntar($this->db);
+
+        return $this->db->where('os.clientes_id', $id)->order_by('os.idOs', 'desc')->limit($limite, $offset)->get()->result();
     }
 
     /** Vendas do cliente, das mais recentes para as mais antigas. */
@@ -146,11 +149,13 @@ class Clientes_model extends CI_Model
 
     public function getOsByCliente($id)
     {
-        $this->db->where('clientes_id', $id);
-        $this->db->order_by('idOs', 'desc');
+        $this->db->select('os.*, ' . OS_STATUS_CAMPOS)->from('os');
+        osStatusJuntar($this->db);
+        $this->db->where('os.clientes_id', $id);
+        $this->db->order_by('os.idOs', 'desc');
         $this->db->limit(10);
 
-        return $this->db->get('os')->result();
+        return $this->db->get()->result();
     }
 
     /**

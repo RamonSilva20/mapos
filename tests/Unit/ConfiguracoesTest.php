@@ -4,6 +4,13 @@ require_once APPPATH . 'models/Email_model.php';
 require_once APPPATH . 'models/Audit_model.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'validation_helper.php';
 
+if (! function_exists('base_url')) {
+    function base_url($uri = '')
+    {
+        return 'http://mapos.test/' . ltrim((string) $uri, '/');
+    }
+}
+
 if (! function_exists('site_url')) {
     function site_url($uri = '')
     {
@@ -27,7 +34,7 @@ final class ConfiguracoesTest extends MaposTestCase
         }
 
         $v4 = ['app_name', 'per_page', 'os_notification', 'email_automatico', 'control_estoque', 'notifica_whats', 'control_baixa', 'control_editos', 'control_edit_vendas',
-            'os_status_list', 'control_2vias', 'pix_key', 'IMPRIMIR_ANEXOS', 'API_ENABLED', 'API_TOKEN_EXPIRE_TIME', 'API_JWT_KEY',
+            'control_2vias', 'pix_key', 'IMPRIMIR_ANEXOS', 'API_ENABLED', 'API_TOKEN_EXPIRE_TIME', 'API_JWT_KEY',
             'EMAIL_PROTOCOL', 'EMAIL_SMTP_HOST', 'EMAIL_SMTP_CRYPTO', 'EMAIL_SMTP_PORT', 'EMAIL_SMTP_USER', 'EMAIL_SMTP_PASS',
             'PAYMENT_GATEWAYS_EFI_PRODUCTION', 'PAYMENT_GATEWAYS_EFI_CREDENTIAIS_CLIENT_ID', 'PAYMENT_GATEWAYS_EFI_CREDENTIAIS_CLIENT_SECRET', 'PAYMENT_GATEWAYS_EFI_BOLETO_EXPIRATION',
             'PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_PUBLIC_KEY', 'PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_ACCESS_TOKEN', 'PAYMENT_GATEWAYS_MERCADO_PAGO_CREDENTIALS_CLIENT_ID',
@@ -35,6 +42,9 @@ final class ConfiguracoesTest extends MaposTestCase
             'PAYMENT_GATEWAYS_ASAAS_NOTIFY', 'PAYMENT_GATEWAYS_ASAAS_CREDENTIAIS_API_KEY', 'PAYMENT_GATEWAYS_ASAAS_BOLETO_EXPIRATION'];
 
         $this->assertSame([], array_values(array_diff($v4, array_keys($campos))));
+        // os_status_list (status mostrados na listagem de OS) virou a coluna
+        // "listar" de cada status (tabela os_status), configurada na tela de status.
+        $this->assertArrayNotHasKey('os_status_list', $campos);
         $this->assertArrayHasKey('app_tema_modo', $campos, 'O tema da v5 substitui o seletor de temas da v4.');
     }
 
@@ -58,20 +68,8 @@ final class ConfiguracoesTest extends MaposTestCase
         [, , $erros] = configuracaoDadosDoFormulario('geral', ['app_name' => '  ', 'per_page' => '7', 'app_tema_modo' => 'roxo', 'app_tema_cor' => 'rosa']);
         $this->assertSame(['app_name', 'per_page', 'app_tema_modo', 'app_tema_cor'], array_keys($erros));
 
-        [, , $erros] = configuracaoDadosDoFormulario('os', ['os_notification' => 'todos', 'os_status_list' => ['Inventado']]);
-        $this->assertSame('Marque ao menos um status.', $erros['os_status_list']);
-
         [, , $erros] = configuracaoDadosDoFormulario('email', ['EMAIL_PROTOCOL' => 'smtp', 'EMAIL_SMTP_CRYPTO' => 'tls', 'EMAIL_SMTP_PORT' => '58a']);
         $this->assertArrayHasKey('EMAIL_SMTP_PORT', $erros);
-    }
-
-    public function testStatusDaOsEmJson(): void
-    {
-        [$config, , $erros] = configuracaoDadosDoFormulario('os', ['os_notification' => 'cliente', 'os_status_list' => ['Faturado', 'Aberto', 'Hack']]);
-
-        $this->assertSame([], $erros);
-        $this->assertSame('["Aberto","Faturado"]', $config['os_status_list'], 'Na ordem do fluxo e só os status de OS.');
-        $this->assertSame(['Aberto', 'Faturado'], osStatusVisiveis($config['os_status_list']));
     }
 
     public function testSegredoEmBrancoMantemEJwtSoQuandoPedido(): void
@@ -100,8 +98,7 @@ final class ConfiguracoesTest extends MaposTestCase
         $this->assertSame('smtp.x', $valores['EMAIL_SMTP_HOST']);
         $this->assertSame(['definido' => false], configuracaoValores('email', null, [], [])['EMAIL_SMTP_PASS']);
 
-        $os = configuracaoValores('os', null, ['os_status_list' => '["Aberto"]', 'control_editos' => '1'], ['IMPRIMIR_ANEXOS' => 'true']);
-        $this->assertSame(['Aberto'], $os['os_status_list']);
+        $os = configuracaoValores('os', null, ['control_editos' => '1'], ['IMPRIMIR_ANEXOS' => 'true']);
         $this->assertTrue($os['control_editos']);
         $this->assertTrue($os['IMPRIMIR_ANEXOS']);
 
@@ -238,46 +235,52 @@ final class ConfiguracoesTest extends MaposTestCase
         $this->assertStringNotContainsString("post('id')", substr($mapos, (int) strpos($mapos, 'public function emitente()'), 3000), 'O emitente editado não vem do POST.');
     }
 
+    /** Renderiza views/mapos/configurar.php como o controller faz, sem o layout. */
+    private function renderizarConfigurar(string $aba, array $env = []): string
+    {
+        $carregador = new class() {
+            public object $security;
+
+            public function __construct()
+            {
+                $this->security = new class() {
+                    public function get_csrf_token_name()
+                    {
+                        return 'MAPOS_TOKEN';
+                    }
+
+                    public function get_csrf_hash()
+                    {
+                        return 'hash-csrf';
+                    }
+                };
+            }
+
+            public function render(array $variaveis): string
+            {
+                extract($variaveis);
+                ob_start();
+                include APPPATH . 'views/mapos/configurar.php';
+
+                return (string) ob_get_clean();
+            }
+        };
+
+        return $carregador->render([
+            'aba' => $aba,
+            'campos' => configuracaoCampos($aba),
+            'valores' => configuracaoValores($aba, null, ['app_name' => 'Map <b>OS</b>', 'per_page' => '10', 'os_status_list' => '["Aberto"]'], $env),
+            'erros' => [],
+            'pode_backup' => true,
+            'tema_pessoal' => 'Escuro · Azul',
+        ]);
+    }
+
     public function testTelaDeConfiguracoesRenderizaTodasAsAbasSemSegredos(): void
     {
         foreach (array_keys(CONFIG_ABAS) as $aba) {
-            $carregador = new class() {
-                public object $security;
-
-                public function __construct()
-                {
-                    $this->security = new class() {
-                        public function get_csrf_token_name()
-                        {
-                            return 'MAPOS_TOKEN';
-                        }
-
-                        public function get_csrf_hash()
-                        {
-                            return 'hash-csrf';
-                        }
-                    };
-                }
-
-                public function render(array $variaveis): string
-                {
-                    extract($variaveis);
-                    ob_start();
-                    include APPPATH . 'views/mapos/configurar.php';
-
-                    return (string) ob_get_clean();
-                }
-            };
-
             $env = ['EMAIL_SMTP_PASS' => 'senha-secreta', 'PAYMENT_GATEWAYS_ASAAS_CREDENTIAIS_API_KEY' => 'chave-secreta', 'EMAIL_PROTOCOL' => 'smtp'];
-            $html = $carregador->render([
-                'aba' => $aba,
-                'campos' => configuracaoCampos($aba),
-                'valores' => configuracaoValores($aba, null, ['app_name' => 'Map <b>OS</b>', 'per_page' => '10', 'os_status_list' => '["Aberto"]'], $env),
-                'erros' => [],
-                'pode_backup' => true,
-                'tema_pessoal' => 'Escuro · Azul',
-            ]);
+            $html = $this->renderizarConfigurar($aba, $env);
 
             if ($aba === 'geral') {
                 $this->assertStringContainsString('Você está usando: Escuro · Azul.', $html);
@@ -290,6 +293,29 @@ final class ConfiguracoesTest extends MaposTestCase
             $this->assertStringNotContainsString('<script', $html, $aba);
             $this->assertStringContainsString('hash-csrf', $html, $aba);
         }
+    }
+
+    /**
+     * Os botões de marcador ({CLIENTE_NOME}...) abaixo da mensagem de WhatsApp
+     * da OS: o JS (configuracoes/configurar.js) insere o texto no campo que o
+     * data-marcador-alvo aponta.
+     */
+    public function testAbaOsTemUmBotaoPorMarcadorDoWhatsApp(): void
+    {
+        $html = $this->renderizarConfigurar('os');
+
+        $this->assertSame(count(CONFIG_MARCADORES_WHATSAPP), preg_match_all('/data-marcador="/', $html));
+        foreach (CONFIG_MARCADORES_WHATSAPP as $marcador => $rotulo) {
+            $this->assertStringContainsString('data-marcador="' . $marcador . '"', $html, $marcador);
+            $this->assertStringContainsString('>' . $rotulo . '<', $html, $marcador);
+        }
+
+        // Todos apontam para o textarea da mensagem, que existe na aba.
+        $this->assertSame(count(CONFIG_MARCADORES_WHATSAPP), preg_match_all('/data-marcador-alvo="config-notifica_whats"/', $html));
+        $this->assertMatchesRegularExpression('/<textarea[^>]*id="config-notifica_whats"/', $html);
+
+        // Só a aba OS tem a mensagem de WhatsApp.
+        $this->assertStringNotContainsString('data-marcador', $this->renderizarConfigurar('geral'));
     }
 
     public function testQrDaApiGeraUmPngComOEndereco(): void

@@ -32,7 +32,7 @@ if (! function_exists('relatorioDefinicao')) {
             ['label' => $nome . ' (PDF)', 'url' => 'relatorios/' . $rota, 'icone' => $icone],
             ['label' => $nome . ' (planilha)', 'url' => 'relatorios/' . $rota . '?format=xls', 'icone' => 'download'],
         ];
-        $statusDaOs = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES));
+        $statusDaOs = array_column(array_map(static fn (object $s): array => ['nome' => $s->nome], osStatusLista()), 'nome', 'nome');
 
         $definicoes = [
             'clientes' => [

@@ -52,7 +52,8 @@ $texto = static fn (string $nome, string $label, ?string $ajuda = null) => [
         : $ajuda,
 ];
 
-$statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STATUS_VARIANTES));
+// Ativos, na ordem do cadastro de status, mais o atual da OS se estiver inativo.
+$statusOpcoes = osStatusOpcoes($editando ? $os->status_id : null);
 ?>
 <div class="flex max-w-4xl flex-col gap-4 pt-2 pb-8" <?= js_module('os/formulario') ?>>
     <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -60,7 +61,7 @@ $statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STA
             <div class="flex flex-wrap items-center gap-3">
                 <h1 class="font-display text-heading-xl text-text"><?= e($editando ? 'Editar OS #' . $os->idOs : 'Nova OS') ?></h1>
                 <?php if ($editando) { ?>
-                    <?= component('pill-status', osStatusPill($os->status)) ?>
+                    <?= component('pill-status', osStatusPill($os->status, $os->status_cor ?? null)) ?>
                 <?php } ?>
             </div>
             <p class="text-caption text-muted"><?= e($editando ? $os->nomeCliente : 'Os produtos e serviços são adicionados depois de criar a OS.') ?></p>
@@ -123,12 +124,12 @@ $statusOpcoes = array_combine(array_keys(OS_STATUS_VARIANTES), array_keys(OS_STA
             <h2 id="secao-situacao" class="text-heading-sm text-text">Situação e prazos</h2>
             <div class="<?= e($grade) ?>">
                 <?= component('select', [
-                    'name' => 'status',
+                    'name' => 'status_id',
                     'label' => 'Status',
                     'required' => true,
                     'options' => $statusOpcoes,
-                    'selected' => $valores['status'] !== '' ? $valores['status'] : null,
-                    'error' => $errosDeCampo['status'] ?? null,
+                    'selected' => $valores['status_id'] !== '' ? $valores['status_id'] : null,
+                    'error' => $errosDeCampo['status_id'] ?? null,
                     'help' => $editando ? 'Cancelar a OS devolve os produtos ao estoque.' : null,
                 ]) ?>
                 <div class="hidden sm:block" aria-hidden="true"></div>

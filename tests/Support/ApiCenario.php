@@ -204,7 +204,7 @@ final class ApiCenario
         foreach ([
             'CREATE TABLE configuracoes (idConfig INTEGER PRIMARY KEY AUTOINCREMENT, config VARCHAR(20) NOT NULL UNIQUE, valor TEXT NULL)',
             'CREATE TABLE garantias (idGarantias INTEGER PRIMARY KEY AUTOINCREMENT, dataGarantia TEXT, refGarantia TEXT, textoGarantia TEXT, usuarios_id INTEGER)',
-            'CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, clientes_id INTEGER, usuarios_id INTEGER, garantias_id INTEGER, status TEXT, faturado INTEGER DEFAULT 0,
+            'CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, clientes_id INTEGER, usuarios_id INTEGER, garantias_id INTEGER, status_id INTEGER, faturado INTEGER DEFAULT 0,
                 desconto REAL DEFAULT 0, valor_desconto REAL DEFAULT 0, tipo_desconto TEXT, valorTotal REAL, lancamento INTEGER, dataInicial TEXT, dataFinal TEXT, garantia TEXT,
                 descricaoProduto TEXT, defeito TEXT, observacoes TEXT, laudoTecnico TEXT)',
             'CREATE TABLE produtos (idProdutos INTEGER PRIMARY KEY AUTOINCREMENT, codDeBarra TEXT, descricao TEXT, unidade TEXT, precoCompra REAL, precoVenda REAL, estoque INTEGER, estoqueMinimo INTEGER,
@@ -216,7 +216,7 @@ final class ApiCenario
                 desconto REAL DEFAULT 0, tipo_desconto TEXT)',
             'CREATE TABLE anotacoes_os (idAnotacoes INTEGER PRIMARY KEY AUTOINCREMENT, anotacao TEXT, data_hora TEXT, os_id INTEGER)',
             'CREATE TABLE anexos (idAnexos INTEGER PRIMARY KEY AUTOINCREMENT, anexo TEXT, thumb TEXT, url TEXT, path TEXT, os_id INTEGER)',
-            'CREATE TABLE os_historico (idHistorico INTEGER PRIMARY KEY AUTOINCREMENT, os_id INTEGER, status_anterior TEXT, status_novo TEXT, usuarios_id INTEGER, data_hora TEXT)',
+            'CREATE TABLE os_historico (idHistorico INTEGER PRIMARY KEY AUTOINCREMENT, os_id INTEGER, status_anterior_id INTEGER, status_novo_id INTEGER, usuarios_id INTEGER, data_hora TEXT, origem TEXT)',
             'CREATE TABLE vendas (idVendas INTEGER PRIMARY KEY AUTOINCREMENT, dataVenda TEXT, valorTotal REAL, desconto REAL DEFAULT 0, faturado INTEGER DEFAULT 0, clientes_id INTEGER,
                 usuarios_id INTEGER, lancamentos_id INTEGER, observacoes TEXT, observacoes_cliente TEXT, valor_desconto REAL DEFAULT 0, tipo_desconto TEXT, garantia TEXT, status TEXT)',
             'CREATE TABLE itens_de_vendas (idItens INTEGER PRIMARY KEY AUTOINCREMENT, subTotal REAL, quantidade INTEGER, preco REAL, vendas_id INTEGER, produtos_id INTEGER,
@@ -235,6 +235,7 @@ final class ApiCenario
         ] as $sql) {
             $db->query($sql);
         }
+        OsStatusTabela::criar($db);
     }
 
     public function encerrar(): void

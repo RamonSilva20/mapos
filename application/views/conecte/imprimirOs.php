@@ -57,7 +57,7 @@ $totalProdutos = 0;
                                     <?php if ($result->garantia) : ?>
                                         <th class="text-center">GARANTIA</th>
                                     <?php endif; ?>
-                                    <?php if (in_array($result->status, ['Finalizado', 'Faturado'])) : ?>
+                                    <?php if (osGarantiaConta($result)) : ?>
                                         <th class="text-center">VENC. GARANTIA</th>
                                     <?php endif; ?>
                                 </tr>
@@ -70,7 +70,7 @@ $totalProdutos = 0;
                                     <?php if ($result->garantia) : ?>
                                         <td class="text-center"><?= e($result->garantia . ' dia(s)') ?></td>
                                     <?php endif; ?>
-                                    <?php if (in_array($result->status, ['Finalizado', 'Faturado'])) : ?>
+                                    <?php if (osGarantiaConta($result)) : ?>
                                         <td class="text-center"><?= e(dateInterval($result->dataFinal, $result->garantia)) ?></td>
                                     <?php endif; ?>
                                 </tr>

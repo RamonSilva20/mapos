@@ -31,30 +31,24 @@ if (! function_exists('osEditavel')) {
             return false;
         }
 
-        $fechada = ($os->status ?? null) === 'Faturado' || ($os->status ?? null) === 'Cancelado' || (int) ($os->faturado ?? 0) === 1;
-
-        return ! $fechada || $controleEditos;
+        return ! osFechada($os) || $controleEditos;
     }
 }
 
 if (! function_exists('osStatusVisiveis')) {
     /**
-     * Status que a listagem mostra sem filtro de status nem pesquisa: os
-     * marcados em Configurações (os_status_list, JSON). null = todos, quando a
-     * configuração está vazia ou inválida.
+     * Ids dos status que a listagem mostra sem filtro de status nem pesquisa:
+     * os marcados "na listagem" no cadastro de status (antes, a configuração
+     * os_status_list). null = todos, quando nenhum está desmarcado.
      *
-     * @return list<string>|null
+     * @return list<int>|null
      */
-    function osStatusVisiveis($osStatusList): ?array
+    function osStatusVisiveis(): ?array
     {
-        $lista = is_string($osStatusList) ? json_decode($osStatusList, true) : null;
-        if (! is_array($lista)) {
-            return null;
-        }
+        $lista = osStatusLista();
+        $visiveis = array_values(array_map(static fn (object $s): int => $s->id, array_filter($lista, static fn (object $s): bool => $s->listar)));
 
-        $lista = array_values(array_filter($lista, static fn ($s) => is_string($s) && $s !== ''));
-
-        return $lista === [] ? null : $lista;
+        return count($visiveis) === count($lista) ? null : $visiveis;
     }
 }
 
@@ -177,7 +171,7 @@ if (! function_exists('osDadosDoFormulario')) {
      * @param  array<string, mixed>  $post
      * @return array{0: array<string, mixed>, 1: array<string, string>}  [dados, erros]
      */
-    function osDadosDoFormulario(array $post): array
+    function osDadosDoFormulario(array $post, ?int $statusAtual = null): array
     {
         $erros = [];
         $texto = static fn (string $campo): string => is_scalar($post[$campo] ?? null) ? trim((string) $post[$campo]) : '';
@@ -194,9 +188,10 @@ if (! function_exists('osDadosDoFormulario')) {
             $erros['dataFinal'] = 'A data final não pode ser anterior à data inicial.';
         }
 
-        $status = $texto('status');
-        if (! array_key_exists($status, OS_STATUS_VARIANTES)) {
-            $erros['status'] = 'Escolha um status da lista.';
+        // Um status ativo, ou o atual da OS (mesmo inativo) para não forçar a troca.
+        $statusId = $id('status_id');
+        if ($statusId === null || ! array_key_exists((string) $statusId, osStatusOpcoes($statusAtual))) {
+            $erros['status_id'] = 'Escolha um status da lista.';
         }
 
         $clienteId = $id('clientes_id');
@@ -222,7 +217,7 @@ if (! function_exists('osDadosDoFormulario')) {
         $dados = [
             'clientes_id' => $clienteId,
             'usuarios_id' => $tecnicoId,
-            'status' => $status,
+            'status_id' => $statusId,
             'dataInicial' => $dataInicial,
             'dataFinal' => $dataFinal,
             'garantia' => $garantia === '' ? '' : (string) (int) $garantia,
@@ -247,7 +242,7 @@ if (! function_exists('osValoresDoFormulario')) {
      */
     function osValoresDoFormulario(?array $post, ?object $os, array $padrao = []): array
     {
-        $campos = ['cliente', 'clientes_id', 'tecnico', 'usuarios_id', 'status', 'dataInicial', 'dataFinal', 'garantia', 'termoGarantia', 'garantias_id', ...OS_CAMPOS_TEXTO];
+        $campos = ['cliente', 'clientes_id', 'tecnico', 'usuarios_id', 'status_id', 'dataInicial', 'dataFinal', 'garantia', 'termoGarantia', 'garantias_id', ...OS_CAMPOS_TEXTO];
 
         if ($post !== null) {
             $valores = [];
@@ -264,7 +259,7 @@ if (! function_exists('osValoresDoFormulario')) {
                 'clientes_id' => (string) ($os->clientes_id ?? ''),
                 'tecnico' => (string) ($os->nome ?? ''),
                 'usuarios_id' => (string) ($os->usuarios_id ?? ''),
-                'status' => (string) ($os->status ?? ''),
+                'status_id' => (string) ($os->status_id ?? ''),
                 'dataInicial' => osDataParaCampo($os->dataInicial ?? null),
                 'dataFinal' => osDataParaCampo($os->dataFinal ?? null),
                 'garantia' => (string) ($os->garantia ?? ''),
@@ -776,13 +771,14 @@ if (! function_exists('osOpcoesDeCobranca')) {
 if (! function_exists('osVencimentoGarantia')) {
     /**
      * Fim da garantia (data final da OS + dias de garantia), quando a garantia
-     * já corre (OS Finalizada ou Faturada). Sem garantia, null.
+     * já corre (etapa finalizada ou faturada, ou a fatura lançada:
+     * osGarantiaConta). Sem garantia, null.
      */
-    function osVencimentoGarantia(?string $dataFinal, $dias, ?string $status): ?string
+    function osVencimentoGarantia(?string $dataFinal, $dias, object $os): ?string
     {
         $dias = is_numeric($dias) ? (int) $dias : 0;
         $base = dataIsoParaYmd(substr((string) $dataFinal, 0, 10));
-        if ($dias <= 0 || $base === null || ! in_array($status, ['Finalizado', 'Faturado'], true)) {
+        if ($dias <= 0 || $base === null || ! osGarantiaConta($os)) {
             return null;
         }
 

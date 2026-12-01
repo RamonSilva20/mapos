@@ -50,7 +50,7 @@ $textos = $campos([
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-3">
                 <h1 class="font-display text-heading-xl text-text"><?= e('Venda #' . $idVenda) ?></h1>
-                <?= component('pill-status', osStatusPill($venda->status)) ?>
+                <?= component('pill-status', vendaStatusPill($venda->status)) ?>
             </div>
             <p class="text-caption [overflow-wrap:anywhere] text-muted"><?= e($venda->nomeCliente . ' · Vendedor: ' . $venda->nome) ?></p>
         </div>

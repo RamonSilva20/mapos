@@ -18,8 +18,9 @@ final class CobrancaValorTest extends MaposTestCase
         $this->db->query('CREATE TABLE clientes (idClientes INTEGER PRIMARY KEY AUTOINCREMENT, nomeCliente TEXT, celular TEXT, telefone TEXT, contato TEXT, email TEXT, documento TEXT)');
         $this->db->query('CREATE TABLE usuarios (idUsuarios INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT, telefone TEXT, email TEXT, situacao INTEGER)');
         $this->db->query('CREATE TABLE garantias (idGarantias INTEGER PRIMARY KEY AUTOINCREMENT, refGarantia TEXT, textoGarantia TEXT)');
-        $this->db->query('CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, clientes_id INTEGER, usuarios_id INTEGER, garantias_id INTEGER, status TEXT, faturado INTEGER DEFAULT 0,
+        $this->db->query('CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, clientes_id INTEGER, usuarios_id INTEGER, garantias_id INTEGER, status_id INTEGER, faturado INTEGER DEFAULT 0,
             desconto REAL DEFAULT 0, valor_desconto REAL DEFAULT 0, tipo_desconto TEXT)');
+        OsStatusTabela::criar($this->db);
         $this->db->query('CREATE TABLE produtos (idProdutos INTEGER PRIMARY KEY AUTOINCREMENT, descricao TEXT, precoVenda REAL)');
         $this->db->query('CREATE TABLE servicos (idServicos INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT, preco REAL)');
         $this->db->query('CREATE TABLE produtos_os (idProdutos_os INTEGER PRIMARY KEY AUTOINCREMENT, quantidade INTEGER, preco REAL, os_id INTEGER, produtos_id INTEGER, subTotal REAL, desconto REAL DEFAULT 0, tipo_desconto TEXT)');
@@ -84,7 +85,7 @@ final class CobrancaValorTest extends MaposTestCase
      */
     private function os(array $servicos, array $produtos = [], array $colunas = []): object
     {
-        $this->db->insert('os', $colunas + ['clientes_id' => 1, 'usuarios_id' => 1, 'status' => 'Aberto']);
+        $this->db->insert('os', $colunas + ['clientes_id' => 1, 'usuarios_id' => 1, 'status_id' => OsStatusTabela::id('Aberto')]);
         $id = (int) $this->db->insert_id();
         foreach ($servicos as $servico) {
             $this->db->insert('servicos_os', $servico + ['os_id' => $id, 'servicos_id' => 1]);

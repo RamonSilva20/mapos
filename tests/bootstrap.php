@@ -128,6 +128,7 @@ require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'financeiro_helper.php'
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'escape_helper.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'tema_helper.php';
 require_once MAPOS_ROOT . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'check-escape.php';
+require_once MAPOS_ROOT . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'check-status-literal.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'js_helper.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'componente_helper.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'listagem_helper.php';
@@ -139,6 +140,8 @@ require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'vendas_helper.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'painel_helper.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'configuracoes_helper.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'pwa_helper.php';
+require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'os_status_helper.php';
+require_once MAPOS_ROOT . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'Support' . DIRECTORY_SEPARATOR . 'OsStatusTabela.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'usuarios_helper.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'icone_helper.php';
 require_once APPPATH . 'helpers' . DIRECTORY_SEPARATOR . 'layout_helper.php';

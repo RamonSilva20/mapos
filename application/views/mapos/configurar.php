@@ -127,20 +127,7 @@ foreach ($campos as $nome => $def) {
                     <?php } ?>
                     <div class="grid gap-5 sm:grid-cols-2">
                         <?php foreach ($lista as $nome => $def) { ?>
-                            <?php if ($def['tipo'] === 'status') { ?>
-                                <fieldset class="flex flex-col gap-2 sm:col-span-2">
-                                    <legend class="text-label-md text-text"><?= e($def['rotulo']) ?></legend>
-                                    <p class="text-caption text-muted"><?= e($def['ajuda']) ?></p>
-                                    <div class="mt-1 grid gap-2 sm:grid-cols-3">
-                                        <?php foreach ($def['opcoes'] as $status => $rotuloStatus) { ?>
-                                            <?= component('checkbox', ['name' => $nome . '[]', 'id' => 'config-status-' . md5($status), 'value' => $status, 'label' => $rotuloStatus, 'checked' => in_array($status, $valores[$nome], true)]) ?>
-                                        <?php } ?>
-                                    </div>
-                                    <?php if (isset($errosDeCampo[$nome])) { ?>
-                                        <p class="text-caption text-danger-ink"><?= e($errosDeCampo[$nome]) ?></p>
-                                    <?php } ?>
-                                </fieldset>
-                            <?php } elseif ($def['tipo'] === 'area') { ?>
+                            <?php if ($def['tipo'] === 'area') { ?>
                                 <div class="flex flex-col gap-2 sm:col-span-2">
                                     <?= componenteConteudo($campo($nome, $def)) ?>
                                     <div class="flex flex-wrap gap-1.5" aria-label="Marcadores">
