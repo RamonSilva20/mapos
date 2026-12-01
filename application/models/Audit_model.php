@@ -38,11 +38,6 @@ class Audit_model extends CI_Model
         return false;
     }
 
-    public function count($table)
-    {
-        return $this->db->count_all('logs');
-    }
-
     /**
      * Registro de ações da v5 (#2846): busca no usuário, na ação e no IP e
      * período pela data, os mais recentes primeiro.

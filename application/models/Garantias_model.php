@@ -11,24 +11,6 @@ class Garantias_model extends CI_Model
         parent::__construct();
     }
 
-    public function get($table, $fields, $where = '', $perpage = 0, $start = 0, $one = false, $array = 'array')
-    {
-        $this->db->select($fields . ', usuarios.nome, usuarios.idUsuarios');
-        $this->db->from($table);
-        $this->db->limit($perpage, $start);
-        $this->db->join('usuarios', 'usuarios.idUsuarios = garantias.usuarios_id');
-        $this->db->order_by('idGarantias', 'asc');
-        if ($where) {
-            $this->db->where($where);
-        }
-
-        $query = $this->db->get();
-
-        $result = !$one ? $query->result() : $query->row();
-
-        return $result;
-    }
-
     /**
      * Termos da listagem (#2845), do mais novo para o mais antigo, com o nome
      * do responsável. A busca olha a referência e o texto do termo.
@@ -134,11 +116,6 @@ class Garantias_model extends CI_Model
         }
 
         return false;
-    }
-
-    public function count($table)
-    {
-        return $this->db->count_all($table);
     }
 }
 

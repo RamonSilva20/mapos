@@ -80,30 +80,6 @@ class Cobrancas_model extends CI_Model
         return $this->db->get()->row();
     }
 
-    public function getByOs($id)
-    {
-        $this->db->select('cobrancas.*, clientes.*, os.*');
-        $this->db->distinct();
-        $this->db->from('cobrancas');
-        $this->db->join('os', 'os.idOs = cobrancas.os_id');
-        $this->db->join('clientes', 'clientes.idClientes = cobrancas.clientes_id', 'left');
-        $this->db->where('cobrancas.charge_id', $id);
-
-        return $this->db->get()->row();
-    }
-
-    public function getByVendas($id)
-    {
-        $this->db->select('cobrancas.*, clientes.*, vendas.*');
-        $this->db->distinct();
-        $this->db->from('cobrancas');
-        $this->db->join('vendas', 'vendas.idVendas = cobrancas.vendas_id');
-        $this->db->join('clientes', 'clientes.idClientes = cobrancas.clientes_id', 'left');
-        $this->db->where('cobrancas.charge_id', $id);
-
-        return $this->db->get()->row();
-    }
-
     public function add($table, $data, $returnId = false)
     {
         $this->db->insert($table, $data);
@@ -139,11 +115,6 @@ class Cobrancas_model extends CI_Model
         }
 
         return false;
-    }
-
-    public function count($table)
-    {
-        return $this->db->count_all($table);
     }
 
     public function atualizarStatus($idCobranca)

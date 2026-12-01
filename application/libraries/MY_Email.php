@@ -24,12 +24,6 @@ class MY_Email extends CI_Email
     // DB table
     private $table_email_queue = 'email_queue';
 
-    // Main controller
-    private $main_controller = 'email/process';
-
-    // PHP Nohup command line
-    private $phpcli = 'nohup php';
-
     private $expiration = null;
 
     // Status (pending, sending, sent, failed)
@@ -105,21 +99,6 @@ class MY_Email extends CI_Email
         ];
 
         return $this->CI->db->insert($this->table_email_queue, $dbdata);
-    }
-
-    /**
-     * Start process
-     *
-     * Start php process to send emails
-     *
-     * @return mixed
-     */
-    public function start_process()
-    {
-        $filename = FCPATH . 'index.php';
-        $exec = shell_exec("{$this->phpcli} {$filename} {$this->main_controller} > /dev/null &");
-
-        return $exec;
     }
 
     /**

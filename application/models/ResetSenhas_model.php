@@ -6,13 +6,6 @@ if (! defined('BASEPATH')) {
 
 class ResetSenhas_model extends CI_Model
 {
-    public function getById($email)
-    {
-        $this->db->where('email', $email);
-        $this->db->limit(1);
-
-        return $this->db->get('resets_de_senha')->row();
-    }
 
     public function add($table, $data, $returnId = false)
     {
