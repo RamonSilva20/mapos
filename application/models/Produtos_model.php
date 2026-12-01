@@ -100,11 +100,6 @@ class Produtos_model extends CI_Model
         return false;
     }
 
-    public function count($table)
-    {
-        return $this->db->count_all($table);
-    }
-
     public function updateEstoque($produto, $quantidade, $operacao = '-')
     {
         $sql = "UPDATE produtos set estoque = estoque $operacao ? WHERE idProdutos = ?";

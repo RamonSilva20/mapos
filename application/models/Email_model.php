@@ -7,23 +7,6 @@ class Email_model extends CI_Model
         parent::__construct();
     }
 
-    public function get($table, $fields, $where = '', $perpage = 0, $start = 0, $one = false, $array = 'array')
-    {
-        $this->db->select($fields);
-        $this->db->from($table);
-        $this->db->order_by('id', 'desc');
-        $this->db->limit($perpage, $start);
-        if ($where) {
-            $this->db->where($where);
-        }
-
-        $query = $this->db->get();
-
-        $result = ! $one ? $query->result() : $query->row();
-
-        return $result;
-    }
-
     /**
      * Fila de e-mails da v5 (#2846): os mais recentes primeiro, com o filtro
      * de situação. A mensagem (HTML) não entra na listagem.
@@ -77,10 +60,5 @@ class Email_model extends CI_Model
         }
 
         return false;
-    }
-
-    public function count($table)
-    {
-        return $this->db->count_all($table);
     }
 }

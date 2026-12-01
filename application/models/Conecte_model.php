@@ -119,19 +119,6 @@ class Conecte_model extends CI_Model
         return $result;
     }
 
-    public function getById($id)
-    {
-        $this->db->select('os.*, clientes.*, clientes.celular as celular_cliente, garantias.refGarantia, garantias.textoGarantia, usuarios.telefone as telefone_usuario, usuarios.email as email_usuario, usuarios.nome');
-        $this->db->from('os');
-        $this->db->join('clientes', 'clientes.idClientes = os.clientes_id');
-        $this->db->join('usuarios', 'usuarios.idUsuarios = os.usuarios_id');
-        $this->db->join('garantias', 'garantias.idGarantias = os.garantias_id', 'left');
-        $this->db->where('os.idOs', $id);
-        $this->db->limit(1);
-
-        return $this->db->get()->row();
-    }
-
     public function count($table, $cliente)
     {
         $this->db->where('clientes_id', $cliente);
@@ -173,30 +160,6 @@ class Conecte_model extends CI_Model
         }
 
         return false;
-    }
-
-    public function getQrCode($id, $pixKey, $emitente)
-    {
-        if (empty($id) || empty($pixKey) || empty($emitente)) {
-            return;
-        }
-
-        $result = $this->valorTotalOS($id);
-        $amount = $result['valor_desconto'] != 0 ? round(floatval($result['valor_desconto']), 2) : round(floatval($result['totalServico'] + $result['totalProdutos']), 2);
-
-        if ($amount <= 0) {
-            return;
-        }
-
-        $pix = (new StaticPayload())
-            ->setAmount($amount)
-            ->setTid($id)
-            ->setDescription(sprintf('%s OS %s', substr($emitente->nome, 0, 18), $id), true)
-            ->setPixKey(getPixKeyType($pixKey), $pixKey)
-            ->setMerchantName($emitente->nome)
-            ->setMerchantCity($emitente->cidade);
-
-        return $pix->getQRCode();
     }
 }
 

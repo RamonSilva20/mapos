@@ -145,21 +145,6 @@ if (! function_exists('armazenamentoPasta')) {
     }
 }
 
-if (! function_exists('armazenamentoRelativo')) {
-    /** Caminho relativo à raiz de um arquivo/pasta dentro dela (com "/"), ou null. */
-    function armazenamentoRelativo(string $absoluto): ?string
-    {
-        $raiz = realpath(armazenamentoRaiz());
-        $real = realpath($absoluto);
-
-        if ($raiz === false || $real === false || ! str_starts_with($real, $raiz . DIRECTORY_SEPARATOR)) {
-            return null;
-        }
-
-        return str_replace(DIRECTORY_SEPARATOR, '/', substr($real, strlen($raiz) + 1));
-    }
-}
-
 if (! function_exists('armazenamentoLocalizar')) {
     /**
      * Arquivo real de um caminho guardado no banco: relativo (a STORAGE_PATH)

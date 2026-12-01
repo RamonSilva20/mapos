@@ -124,13 +124,6 @@ class Usuarios_model extends CI_Model
         return $total;
     }
 
-    public function getAllTipos()
-    {
-        $this->db->where('situacao', 1);
-
-        return $this->db->get('tiposUsuario')->result();
-    }
-
     public function getById($id)
     {
         $this->db->select(self::CAMPOS_PUBLICOS);
@@ -205,10 +198,5 @@ class Usuarios_model extends CI_Model
         }
 
         return false;
-    }
-
-    public function count($table)
-    {
-        return $this->db->count_all($table);
     }
 }

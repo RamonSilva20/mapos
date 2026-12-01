@@ -110,13 +110,6 @@ if (! function_exists('getMoneyAsCents')) {
     }
 }
 
-if (! function_exists('getCobrancaTransactionStatus')) {
-    function getCobrancaTransactionStatus($paymentGatewaysConfig, $paymentGateway, $status)
-    {
-        return $paymentGatewaysConfig[$paymentGateway]['transaction_status'][$status];
-    }
-}
-
 if (! function_exists('getPixKeyType')) {
     function getPixKeyType($value)
     {
@@ -137,21 +130,6 @@ if (! function_exists('getPixKeyType')) {
         }
 
         return null;
-    }
-}
-
-if (! function_exists('getAmount')) {
-    function getAmount($money)
-    {
-        $cleanString = preg_replace('/([^0-9\.,])/i', '', $money);
-        $onlyNumbersString = preg_replace('/([^0-9])/i', '', $money);
-
-        $separatorsCountToBeErased = strlen($cleanString) - strlen($onlyNumbersString) - 1;
-
-        $stringWithCommaOrDot = preg_replace('/([,\.])/', '', $cleanString, $separatorsCountToBeErased);
-        $removedThousandSeparator = preg_replace('/(\.|,)(?=[0-9]{3,}$)/', '', $stringWithCommaOrDot);
-
-        return floatval(str_replace(',', '.', $removedThousandSeparator));
     }
 }
 

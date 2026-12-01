@@ -71,17 +71,6 @@ class Arquivos_model extends CI_Model
 
         return false;
     }
-
-    public function delete($table, $fieldID, $ID)
-    {
-        $this->db->where($fieldID, $ID);
-        $this->db->delete($table);
-        if ($this->db->affected_rows() == '1') {
-            return true;
-        }
-
-        return false;
-    }
 }
 
 /* End of file arquivos_model.php */

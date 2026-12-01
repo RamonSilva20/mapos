@@ -7,22 +7,6 @@ class Mapos_model extends CI_Model
         parent::__construct();
     }
 
-    public function get($table, $fields, $where = '', $perpage = 0, $start = 0, $one = false, $array = 'array')
-    {
-        $this->db->select($fields);
-        $this->db->from($table);
-        $this->db->limit($perpage, $start);
-        if ($where) {
-            $this->db->where($where);
-        }
-
-        $query = $this->db->get();
-
-        $result = ! $one ? $query->result() : $query->row();
-
-        return $result;
-    }
-
     public function getById($id)
     {
         $this->db->from('usuarios');
@@ -186,17 +170,6 @@ class Mapos_model extends CI_Model
         $this->db->update($table, $data);
 
         if ($this->db->affected_rows() >= 0) {
-            return true;
-        }
-
-        return false;
-    }
-
-    public function delete($table, $fieldID, $ID)
-    {
-        $this->db->where($fieldID, $ID);
-        $this->db->delete($table);
-        if ($this->db->affected_rows() == '1') {
             return true;
         }
 
@@ -393,50 +366,6 @@ class Mapos_model extends CI_Model
     public function getEmitente()
     {
         return $this->db->get('emitente')->row();
-    }
-
-    public function addEmitente($nome, $cnpj, $ie, $cep, $logradouro, $numero, $bairro, $cidade, $uf, $telefone, $email, $logo)
-    {
-        $this->db->set('nome', $nome);
-        $this->db->set('cnpj', $cnpj);
-        $this->db->set('ie', $ie);
-        $this->db->set('cep', $cep);
-        $this->db->set('rua', $logradouro);
-        $this->db->set('numero', $numero);
-        $this->db->set('bairro', $bairro);
-        $this->db->set('cidade', $cidade);
-        $this->db->set('uf', $uf);
-        $this->db->set('telefone', $telefone);
-        $this->db->set('email', $email);
-        $this->db->set('url_logo', $logo);
-
-        return $this->db->insert('emitente');
-    }
-
-    public function editEmitente($id, $nome, $cnpj, $ie, $cep, $logradouro, $numero, $bairro, $cidade, $uf, $telefone, $email)
-    {
-        $this->db->set('nome', $nome);
-        $this->db->set('cnpj', $cnpj);
-        $this->db->set('ie', $ie);
-        $this->db->set('cep', $cep);
-        $this->db->set('rua', $logradouro);
-        $this->db->set('numero', $numero);
-        $this->db->set('bairro', $bairro);
-        $this->db->set('cidade', $cidade);
-        $this->db->set('uf', $uf);
-        $this->db->set('telefone', $telefone);
-        $this->db->set('email', $email);
-        $this->db->where('id', $id);
-
-        return $this->db->update('emitente');
-    }
-
-    public function editLogo($id, $logo)
-    {
-        $this->db->set('url_logo', $logo);
-        $this->db->where('id', $id);
-
-        return $this->db->update('emitente');
     }
 
     public function editImageUser($id, $imageUserPath)

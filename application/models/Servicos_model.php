@@ -91,9 +91,4 @@ class Servicos_model extends CI_Model
 
         return false;
     }
-
-    public function count($table)
-    {
-        return $this->db->count_all($table);
-    }
 }
