@@ -38,6 +38,7 @@ class Migration_create_os_status extends CI_Migration
     {
         $this->criarTabela();
         $this->semear();
+        $this->apagarHistoricoOrfao();
         $this->importarDesconhecidos();
         $this->migrarOs();
         $this->migrarHistorico();
@@ -141,6 +142,24 @@ class Migration_create_os_status extends CI_Migration
         }
     }
 
+    /**
+     * Histórico de OS que não existem mais (a API v1 e a guarda de
+     * historicoDisponivel não apagavam): a FK com CASCADE não nasceria, e os
+     * nomes de status deles não devem virar status novos.
+     */
+    private function apagarHistoricoOrfao(): void
+    {
+        if (! $this->db->table_exists('os_historico')) {
+            return;
+        }
+
+        $this->db->query('DELETE FROM os_historico WHERE NOT EXISTS (SELECT 1 FROM os WHERE os.idOs = os_historico.os_id)');
+        $orfaos = $this->db->affected_rows();
+        if ($orfaos > 0 && function_exists('log_message')) {
+            log_message('info', "create_os_status: {$orfaos} registro(s) de histórico de OS apagadas foram removidos.");
+        }
+    }
+
     /** Status marcados em os_status_list (null = todos, como na v5). */
     private function statusListados(): ?array
     {
@@ -174,6 +193,8 @@ class Migration_create_os_status extends CI_Migration
         }
 
         $ordem = (int) $this->db->select_max('ordem')->get('os_status')->row('ordem');
+        // Com os_status_list restrito, a v5 escondia esses nomes da listagem padrão.
+        $listar = $this->statusListados() === null ? 1 : 0;
         foreach ($fontes as [$tabela, $coluna]) {
             // status_anterior nulo é o registro de criação da OS, não um status.
             $semNulos = $coluna === 'status_anterior' ? " AND t.{$coluna} IS NOT NULL AND TRIM(t.{$coluna}) <> ''" : '';
@@ -188,7 +209,7 @@ class Migration_create_os_status extends CI_Migration
                 if ($this->db->where('nome', $nome)->count_all_results('os_status') > 0) {
                     continue;
                 }
-                $this->db->insert('os_status', ['nome' => $nome, 'etapa' => 'aberta', 'cor' => 'neutral', 'ordem' => ++$ordem, 'listar' => 1, 'ativo' => 0]);
+                $this->db->insert('os_status', ['nome' => $nome, 'etapa' => 'aberta', 'cor' => 'neutral', 'ordem' => ++$ordem, 'listar' => $listar, 'ativo' => 0]);
             }
         }
     }
@@ -235,14 +256,6 @@ class Migration_create_os_status extends CI_Migration
     {
         if (! $this->db->table_exists('os_historico')) {
             return;
-        }
-
-        // Histórico de OS que não existem mais (a API v1 e a guarda de
-        // historicoDisponivel não apagavam): a FK com CASCADE não nasceria.
-        $this->db->query('DELETE FROM os_historico WHERE NOT EXISTS (SELECT 1 FROM os WHERE os.idOs = os_historico.os_id)');
-        $orfaos = $this->db->affected_rows();
-        if ($orfaos > 0 && function_exists('log_message')) {
-            log_message('info', "create_os_status: {$orfaos} registro(s) de histórico de OS apagadas foram removidos.");
         }
 
         foreach (['status_anterior_id' => true, 'status_novo_id' => true] as $coluna => $nulo) {

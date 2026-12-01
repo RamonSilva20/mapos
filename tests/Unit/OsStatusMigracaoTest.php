@@ -74,11 +74,12 @@ final class OsStatusMigracaoTest extends MaposTestCase
     public function testListarVemDoOsStatusListDaV5(): void
     {
         $this->bancoDaV5(json_encode(['Aberto', 'Em Andamento']));
+        $this->db->insert('os', ['status' => 'Em garantia']);
 
         $this->migration()->up();
 
         $listados = array_column($this->db->where('listar', 1)->order_by('ordem')->get('os_status')->result(), 'nome');
-        $this->assertSame(['Aberto', 'Em Andamento'], $listados);
+        $this->assertSame(['Aberto', 'Em Andamento'], $listados, 'O desconhecido também fica fora, como na v5.');
     }
 
     public function testCadaOsGanhaOIdDoSeuStatusEAColunaDeTextoSai(): void
@@ -117,6 +118,7 @@ final class OsStatusMigracaoTest extends MaposTestCase
             ['os_id' => 1, 'status_anterior' => null, 'status_novo' => 'Aberto', 'data_hora' => '2026-11-01 10:00:00'],
             ['os_id' => 1, 'status_anterior' => 'Aberto', 'status_novo' => 'Faturado', 'data_hora' => '2026-11-02 10:00:00'],
             ['os_id' => 99, 'status_anterior' => 'Aberto', 'status_novo' => 'Cancelado', 'data_hora' => '2026-11-03 10:00:00'],
+            ['os_id' => 98, 'status_anterior' => null, 'status_novo' => 'Status de OS apagada', 'data_hora' => '2026-11-03 10:00:00'],
         ]);
 
         $this->migration()->up();
@@ -129,6 +131,7 @@ final class OsStatusMigracaoTest extends MaposTestCase
         $this->assertSame(['painel', 'painel'], array_column($historico, 'origem'));
         $this->assertFalse($this->db->field_exists('status_novo', 'os_historico'));
         $this->assertSame(0, $this->db->where('nome', 'Sem status')->count_all_results('os_status'));
+        $this->assertSame(0, $this->db->where('nome', 'Status de OS apagada')->count_all_results('os_status'), 'Nome que só existia em histórico órfão não vira status.');
     }
 
     public function testCriaAsConfiguracoesInicialEFaturarComIds(): void
