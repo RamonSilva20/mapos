@@ -28,11 +28,11 @@ final class CheckStatusLiteralTest extends MaposTestCase
 
     public function testContaSoStringsDoCodigoForaDeVendorEMigrations(): void
     {
-        file_put_contents($this->raiz . '/application/controllers/Os.php', "<?php\n// Faturado no comentário não conta\nif (\$os->status === 'Cancelado' || \$x === \"Faturado\") {}\n\$ok = 'Cancelada';\n");
+        file_put_contents($this->raiz . '/application/controllers/Os.php', "<?php\n// Faturado no comentário não conta\nif (\$os->status === 'Cancelado' || \$x === \"Faturado\") {}\n\$ok = 'Cancelada';\nif (strtolower(\$os->status) !== 'cancelado') {}\n");
         file_put_contents($this->raiz . '/application/database/migrations/1_x.php', "<?php\n\$a = 'Faturado';\n");
         file_put_contents($this->raiz . '/application/vendor/x/y.php', "<?php\n\$a = 'Faturado';\n");
 
-        $this->assertSame(['application/controllers/Os.php' => 2], statusLiteraisPorArquivo($this->raiz));
+        $this->assertSame(['application/controllers/Os.php' => 3], statusLiteraisPorArquivo($this->raiz), 'Minúsculo também conta.');
     }
 
     public function testAcusaSoQuemPassaDoBaseline(): void

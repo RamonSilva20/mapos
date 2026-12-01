@@ -348,4 +348,30 @@ final class ApiModulosSegurancaTest extends MaposTestCase
             osStatusDefinir(null);
         }
     }
+
+    public function testExcluirOsNoCancelamentoRenomeadoNaoDevolveOEstoqueDeNovo(): void
+    {
+        $this->api->cliente('Ana', 'ana@x.com');
+        $token = $this->api->tokenDeUsuario(['vOs', 'dOs']);
+        $this->db->where('id', OsStatusTabela::id('Cancelado'))->update('os_status', ['nome' => 'Desistência']);
+        osStatusDefinir($this->db->order_by('ordem')->get('os_status')->result());
+        try {
+            $produto = $this->produto(7);
+            $cancelada = $this->os('Cancelado');
+            $aberta = $this->os();
+            // Na cancelada o estoque já voltou; na aberta, ainda está na OS.
+            $this->db->insert_batch('produtos_os', [
+                ['os_id' => $cancelada, 'produtos_id' => $produto, 'quantidade' => 2, 'preco' => 100, 'subTotal' => 200],
+                ['os_id' => $aberta, 'produtos_id' => $produto, 'quantidade' => 1, 'preco' => 100, 'subTotal' => 100],
+            ]);
+
+            $this->assertSame(204, $this->api->chamar('DELETE', "/os/{$cancelada}", $token)->status);
+            $this->assertSame(7, $this->estoque($produto), 'OS em "Desistência" (etapa cancelada): o estoque já tinha voltado.');
+
+            $this->assertSame(204, $this->api->chamar('DELETE', "/os/{$aberta}", $token)->status);
+            $this->assertSame(8, $this->estoque($produto));
+        } finally {
+            osStatusDefinir(null);
+        }
+    }
 }

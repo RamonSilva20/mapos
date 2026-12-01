@@ -321,7 +321,7 @@ final class Ordens extends Modulo
             if ($cobranca) {
                 $this->removerLinha('cobrancas', 'os_id', $id);
             }
-            if (strtolower((string) $os->status) !== 'cancelado') {
+            if (! osCancelada($os)) {
                 (new Comercial($this->ctx))->movimentarEstoque($modelo->getProdutos($id), '+', 'Motivo: Exclusão da OS ' . $id);
             }
             foreach (['servicos_os', 'produtos_os', 'anexos', 'anotacoes_os', 'os_historico'] as $tabela) {

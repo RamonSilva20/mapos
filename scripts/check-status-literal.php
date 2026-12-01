@@ -11,14 +11,23 @@
  * Os usos legítimos (a lista fixa das vendas, a lista padrão da v5 usada nos
  * testes, exemplos da documentação da API) estão contados por arquivo em
  * status-literal-baseline.json. O teste falha quando um arquivo passa da
- * contagem. Só strings do código contam; comentários, não. As migrations
- * ficam de fora (são o retrato do banco na época).
+ * contagem. Só strings do código contam: o nome exato ou todo em minúsculas
+ * (o strtolower(...) === 'cancelado'), menos 'faturado', que é nome de
+ * coluna; comentários, não. As migrations ficam de fora (são o
+ * retrato do banco na época).
  *
  * Uso:
  *   php scripts/check-status-literal.php                    verifica contra o baseline
  *   php scripts/check-status-literal.php --update-baseline  regrava o baseline
  */
 const STATUS_LITERAIS = ['Orçamento', 'Negociação', 'Aberto', 'Aprovado', 'Em Andamento', 'Aguardando Peças', 'Finalizado', 'Faturado', 'Cancelado'];
+const STATUS_LITERAIS_MINUSCULOS = ['orçamento', 'negociação', 'aberto', 'aprovado', 'em andamento', 'aguardando peças', 'finalizado', 'cancelado'];
+
+/** Nome de status de OS: exato ou todo em minúsculas. */
+function statusLiteral(string $texto): bool
+{
+    return in_array($texto, STATUS_LITERAIS, true) || in_array($texto, STATUS_LITERAIS_MINUSCULOS, true);
+}
 
 /**
  * Quantos nomes de status aparecem como string em cada arquivo PHP de
@@ -40,7 +49,7 @@ function statusLiteraisPorArquivo(string $raiz): array
 
         $total = 0;
         foreach (token_get_all((string) file_get_contents($caminho)) as $token) {
-            if (is_array($token) && $token[0] === T_CONSTANT_ENCAPSED_STRING && in_array(substr($token[1], 1, -1), STATUS_LITERAIS, true)) {
+            if (is_array($token) && $token[0] === T_CONSTANT_ENCAPSED_STRING && statusLiteral(substr($token[1], 1, -1))) {
                 $total++;
             }
         }
