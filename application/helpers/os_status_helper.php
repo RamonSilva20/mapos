@@ -180,7 +180,22 @@ if (! function_exists('osStatusDoBanco')) {
             return null;
         }
 
-        return $ci->db->order_by('ordem')->order_by('id')->get('os_status')->result();
+        return osStatusLerTabela($ci->db);
+    }
+}
+
+if (! function_exists('osStatusLerTabela')) {
+    /**
+     * Lê os_status com SQL fixo, sem o query builder: a lista carrega sob
+     * demanda, às vezes no meio de uma consulta que o chamador está montando
+     * (where de cliente pendente). Com get(), esse where iria para a consulta
+     * de os_status e sumiria da do chamador.
+     *
+     * @return list<object>
+     */
+    function osStatusLerTabela(object $db): array
+    {
+        return $db->query('SELECT * FROM ' . $db->protect_identifiers('os_status', true) . ' ORDER BY ordem, id')->result();
     }
 }
 

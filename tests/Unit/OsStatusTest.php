@@ -131,4 +131,21 @@ final class OsStatusTest extends MaposTestCase
         $this->assertFalse(osEditavel($os, true, false));
         $this->assertTrue(osEditavel($os, true, true), 'Com control_editos ligado, edita.');
     }
+
+    public function testLerOCadastroNoMeioDeUmaConsultaNaoMexeNela(): void
+    {
+        OsStatusTabela::criar($this->db);
+        $this->db->query('CREATE TABLE os (idOs INTEGER PRIMARY KEY AUTOINCREMENT, clientes_id INTEGER, status_id INTEGER)');
+        $this->db->insert_batch('os', [['clientes_id' => 1, 'status_id' => 3], ['clientes_id' => 2, 'status_id' => 3]]);
+
+        // Como no Conecte_model: o where do cliente já está montado quando a
+        // lista de status carrega pela primeira vez.
+        $this->db->where('clientes_id', 1);
+        $status = osStatusLerTabela($this->db);
+        $total = $this->db->count_all_results('os');
+
+        $this->assertCount(9, $status, 'O where do chamador não vaza para a os_status.');
+        $this->assertSame('Orçamento', $status[0]->nome);
+        $this->assertSame(1, $total, 'E continua valendo para a consulta do chamador.');
+    }
 }
