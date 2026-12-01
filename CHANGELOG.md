@@ -24,6 +24,7 @@ API reescrita do zero: a v2, em `/api/v2`, com documentação navegável em `/ap
 - API v1 (`/api/v1`), `REST_Controller`, `Authorization_Token`, `Refresh_token` e as colunas `token_versao`.
 
 ### Fixed
+- Atualização pelo painel: uma versão principal nova (5.x → 6.x) não é mais aplicada como uma atualização comum. A tela avisa, mostra o guia de migração e só atualiza com a confirmação de quem leu (`confirmar_versao_principal` na API).
 - O instalador não exige mais `allow_url_fopen`: o Map-OS faz as requisições externas com cURL, que já é requisito.
 - A compressão da saída (hook `compress`) só mexe em HTML: em JavaScript ela juntava as linhas e transformava o resto do arquivo em comentário.
 
