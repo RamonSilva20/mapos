@@ -19,6 +19,7 @@
  * @var array|null  $whatsapp
  * @var string|null $garantia_ate
  * @var bool        $controle_estoque
+ * @var string      $status_ao_faturar Nome do status que o Faturar aplica (Configurações > Status da OS)
  * @var array<string, string> $gateways
  */
 $idOs = (int) $os->idOs;
@@ -53,6 +54,9 @@ $textos = [
             <div class="flex flex-wrap items-center gap-3">
                 <h1 class="font-display text-heading-xl text-text"><?= e('OS #' . $idOs) ?></h1>
                 <?= component('pill-status', osStatusPill($os->status, $os->status_cor ?? null)) ?>
+                <?php if (osFaturadaPill($os) !== null) { ?>
+                    <?= component('pill-status', osFaturadaPill($os)) ?>
+                <?php } ?>
             </div>
             <p class="text-caption [overflow-wrap:anywhere] text-muted"><?= e($os->nomeCliente . ' · Técnico: ' . $os->nome) ?></p>
         </div>
@@ -313,7 +317,7 @@ foreach ($exclusoes as $tipo => [$rota, $titulo, $consequencia]) { ?>
             component('alert', [
                 'variant' => $totais['total'] > 0 ? 'info' : 'warning',
                 'message' => $totais['total'] > 0
-                    ? 'Será lançada uma receita de ' . dinheiro($totais['total']) . ($totais['desconto'] > 0 ? ' (' . dinheiro($totais['bruto']) . ' menos ' . dinheiro($totais['desconto']) . ' de desconto)' : '') . ' para ' . $os->nomeCliente . '. A OS passa a Faturado e não pode mais ser alterada.'
+                    ? 'Será lançada uma receita de ' . dinheiro($totais['total']) . ($totais['desconto'] > 0 ? ' (' . dinheiro($totais['bruto']) . ' menos ' . dinheiro($totais['desconto']) . ' de desconto)' : '') . ' para ' . $os->nomeCliente . '. A OS passa a ' . $status_ao_faturar . ' e não pode mais ser alterada.'
                     : 'Adicione produtos ou serviços antes de faturar.',
             ]),
             new HtmlSeguro('<div class="mt-4 grid gap-4 sm:grid-cols-2">'),

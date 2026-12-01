@@ -79,6 +79,25 @@ Um cliente nunca vê o registro de outro: a resposta é `404`.
 - Uploads (anexos de OS, arquivos, foto da conta, logo do emitente) usam `multipart/form-data`, com um arquivo por chamada.
 - Downloads (anexos, arquivos, backup, relatórios em PDF ou XLSX) exigem o token, como as outras rotas.
 
+## Status da OS
+
+Os status da OS são configuráveis (Configurações > Status da OS). Cada OS traz `status` (nome), `status_id` e `etapa`. O nome e o id mudam de instalação para instalação; a `etapa` é fixa e decide as regras:
+
+| Etapa | O que faz |
+| --- | --- |
+| `orcamento` | Ainda não aprovada. |
+| `aberta`, `em_andamento`, `aguardando` | Em andamento. |
+| `finalizada` | Pronta; a garantia conta. |
+| `faturada` | A OS fica fechada para edição; a garantia conta. |
+| `cancelada` | A OS fica fechada; entrar nela devolve os produtos ao estoque, sair dela debita de novo. |
+
+Uma OS com `faturado: true` também fica fechada, em qualquer etapa (o Faturar pode estar configurado para um status da etapa `finalizada`).
+
+- `GET /os/opcoes`: os status na ordem configurada (`id`, `nome`, `etapa`, `cor`, `ativo`, `listar`), `status_inicial_id` (OS criada sem status) e `status_faturar_id` (status aplicado por `POST /os/{id}/faturar`).
+- Na entrada (`POST /os`, `PATCH /os/{id}`), envie `status_id` ou `status` (nome). Só status ativos; uma OS pode continuar num status inativo em que já estava.
+- `GET /os` filtra por `status` (nome, ou os grupos `andamento` e `orcamento`), `status_id` ou `etapa`.
+- O histórico de status traz `status_anterior_id`, `status_novo_id` e a `origem` (`painel`, `api`, `cliente`, `faturamento`, `fatura_excluida`).
+
 ## Erros
 
 Todo erro segue a RFC 9457 (`application/problem+json`) e traz um `codigo` estável, para o app decidir o que fazer:

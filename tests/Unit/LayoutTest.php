@@ -219,7 +219,7 @@ final class LayoutTest extends MaposTestCase
 
         $menu = layoutMenuVisivel(layoutMenu(), $this->permite($todas), 'Mapos', 'index');
 
-        $this->assertCount(10 + 8 + 7, self::rotulos($menu));
+        $this->assertCount(10 + 8 + 8, self::rotulos($menu));
     }
 
     /**

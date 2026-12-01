@@ -58,6 +58,31 @@ $config = [
             'rules' => 'trim',
         ],
     ],
+    // Status da OS: etapa, nome único e as travas ficam em osStatusValidar().
+    'os_status' => [
+        [
+            'field' => 'nome',
+            'label' => 'Nome',
+            'rules' => 'required|trim|max_length[45]',
+        ],
+        [
+            'field' => 'cor',
+            'label' => 'Cor',
+            'rules' => 'required',
+        ],
+    ],
+    'os_status_regras' => [
+        [
+            'field' => 'os_status_inicial',
+            'label' => 'Status de uma OS nova',
+            'rules' => 'required|is_natural_no_zero',
+        ],
+        [
+            'field' => 'os_status_faturar',
+            'label' => 'Status ao faturar',
+            'rules' => 'required|is_natural_no_zero',
+        ],
+    ],
     'servicos' => [
         [
             'field' => 'nome',

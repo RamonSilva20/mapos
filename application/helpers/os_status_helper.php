@@ -25,6 +25,34 @@ if (! defined('OS_ETAPAS')) {
     ]);
 }
 
+if (! defined('OS_ETAPAS_AJUDA')) {
+    /** O que cada etapa faz, para a tela de status. */
+    define('OS_ETAPAS_AJUDA', [
+        'orcamento' => 'Ainda não aprovada. Conta em "Orçamentos" no painel e mostra o PIX na impressão térmica.',
+        'aberta' => 'Aprovada, esperando a vez. Conta como em andamento no painel.',
+        'em_andamento' => 'Em execução. Conta como em andamento no painel.',
+        'aguardando' => 'Parada esperando algo (peça, cliente). Conta como em andamento e no card "Aguardando" do painel.',
+        'finalizada' => 'Serviço pronto. A garantia começa a contar e a impressão térmica mostra o PIX.',
+        'faturada' => 'Cobrada. A OS fica fechada para edição e a garantia conta.',
+        'cancelada' => 'Desistência. Os produtos voltam ao estoque e a OS fica fechada.',
+    ]);
+}
+
+if (! defined('OS_ETAPAS_ESSENCIAIS')) {
+    /** Etapas que precisam de ao menos um status ativo (OS nova, fatura excluída, cancelamento). */
+    define('OS_ETAPAS_ESSENCIAIS', ['aberta', 'finalizada', 'cancelada']);
+}
+
+if (! defined('OS_STATUS_INICIAL_RECUSADAS')) {
+    /** Etapas que não servem para uma OS nova. */
+    define('OS_STATUS_INICIAL_RECUSADAS', ['faturada', 'cancelada']);
+}
+
+if (! defined('OS_STATUS_FATURAR_RECUSADAS')) {
+    /** Etapas que não servem para o status do Faturar. */
+    define('OS_STATUS_FATURAR_RECUSADAS', ['orcamento', 'cancelada']);
+}
+
 if (! defined('OS_HISTORICO_ORIGENS')) {
     /** De onde veio cada mudança de status (os_historico.origem) e como a linha do tempo mostra. */
     define('OS_HISTORICO_ORIGENS', [
@@ -32,13 +60,27 @@ if (! defined('OS_HISTORICO_ORIGENS')) {
         'api' => 'pelo aplicativo',
         'cliente' => 'pela área do cliente',
         'faturamento' => 'ao faturar',
-        'fatura_excluida' => 'fatura excluída',
+        'fatura_excluida' => 'ao excluir a fatura',
     ]);
 }
 
 if (! defined('OS_STATUS_CORES')) {
     /** Variantes do pill-status que um status pode usar (DESIGN.md: nunca a cor de ação). */
     define('OS_STATUS_CORES', ['success', 'warning', 'danger', 'info', 'progress', 'neutral', 'azulescuro', 'roxo']);
+}
+
+if (! defined('OS_STATUS_CORES_ROTULOS')) {
+    /** Nome de cada cor na tela de status. */
+    define('OS_STATUS_CORES_ROTULOS', [
+        'success' => 'Verde',
+        'warning' => 'Amarelo',
+        'danger' => 'Vermelho',
+        'info' => 'Azul',
+        'progress' => 'Violeta',
+        'neutral' => 'Cinza',
+        'azulescuro' => 'Azul-escuro',
+        'roxo' => 'Roxo',
+    ]);
 }
 
 if (! defined('OS_STATUS_PADRAO')) {
@@ -323,12 +365,13 @@ if (! function_exists('osStatusOpcoesDoFiltro')) {
 if (! function_exists('osStatusInicialId')) {
     /**
      * Status de uma OS nova: a configuração os_status_inicial (id), se for um
-     * status ativo; senão o primeiro ativo da etapa aberta.
+     * status ativo fora das etapas faturada e cancelada; senão o primeiro
+     * ativo da etapa aberta.
      */
     function osStatusInicialId($configurado = null): int
     {
         $s = osStatusPorId($configurado);
-        if ($s !== null && $s->ativo) {
+        if ($s !== null && $s->ativo && ! in_array($s->etapa, OS_STATUS_INICIAL_RECUSADAS, true)) {
             return $s->id;
         }
 
@@ -351,7 +394,7 @@ if (! function_exists('osStatusFaturarId')) {
     function osStatusFaturarId($configurado = null): int
     {
         $s = osStatusPorId($configurado);
-        if ($s !== null && $s->ativo && ! in_array($s->etapa, ['cancelada', 'orcamento'], true)) {
+        if ($s !== null && $s->ativo && ! in_array($s->etapa, OS_STATUS_FATURAR_RECUSADAS, true)) {
             return $s->id;
         }
 
@@ -440,5 +483,182 @@ if (! function_exists('osMudancaDeEstoque')) {
         }
 
         return null;
+    }
+}
+
+if (! function_exists('osStatusUltimoAtivoDaEtapa')) {
+    /**
+     * O status é o único ativo de uma etapa essencial (aberta, finalizada,
+     * cancelada): desativá-lo, excluí-lo ou mudar a etapa dele deixaria a
+     * etapa vazia.
+     */
+    function osStatusUltimoAtivoDaEtapa(object $status): bool
+    {
+        if (! $status->ativo || ! in_array($status->etapa, OS_ETAPAS_ESSENCIAIS, true)) {
+            return false;
+        }
+        foreach (osStatusDasEtapas($status->etapa) as $s) {
+            if ($s->ativo && $s->id !== $status->id) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
+
+if (! function_exists('osStatusValidar')) {
+    /**
+     * Erros (por campo) ao salvar um status. $dados tem nome, etapa, cor e
+     * ativo; $atual é o status editado (null ao cadastrar), $osNoStatus
+     * quantas OS estão nele, $inicial e $faturar os ids configurados.
+     *
+     * @param  array{nome: string, etapa: string, cor: string, ativo: bool}  $dados
+     * @return array<string, string>
+     */
+    function osStatusValidar(array $dados, ?object $atual, int $osNoStatus, int $inicial, int $faturar): array
+    {
+        $erros = [];
+        $nome = trim($dados['nome']);
+
+        if ($nome === '') {
+            $erros['nome'] = 'Informe o nome do status.';
+        } elseif (mb_strlen($nome) > 45) {
+            $erros['nome'] = 'Use até 45 caracteres.';
+        } else {
+            foreach (osStatusLista() as $s) {
+                if ($s->id !== ($atual->id ?? null) && mb_strtolower($s->nome) === mb_strtolower($nome)) {
+                    $erros['nome'] = 'Já existe um status com esse nome.';
+                    break;
+                }
+            }
+        }
+
+        if (! array_key_exists($dados['etapa'], OS_ETAPAS)) {
+            $erros['etapa'] = 'Escolha uma etapa da lista.';
+        }
+        if (! in_array($dados['cor'], OS_STATUS_CORES, true)) {
+            $erros['cor'] = 'Escolha uma cor da lista.';
+        }
+
+        if ($atual === null || isset($erros['etapa'])) {
+            return $erros;
+        }
+
+        $mudouEtapa = $dados['etapa'] !== $atual->etapa;
+        if ($mudouEtapa && $osNoStatus > 0) {
+            $erros['etapa'] = ($osNoStatus === 1 ? 'Uma OS está' : "{$osNoStatus} OS estão") . ' neste status, e a etapa decide as regras delas. Para mudar, crie um status na outra etapa e passe as OS para ele.';
+        } elseif ($atual->id === $inicial && in_array($dados['etapa'], OS_STATUS_INICIAL_RECUSADAS, true)) {
+            $erros['etapa'] = 'É o status de uma OS nova: não pode ser das etapas faturada ou cancelada.';
+        } elseif ($atual->id === $faturar && in_array($dados['etapa'], OS_STATUS_FATURAR_RECUSADAS, true)) {
+            $erros['etapa'] = 'É o status do Faturar: não pode ser das etapas orçamento ou cancelada.';
+        } elseif ($mudouEtapa && osStatusUltimoAtivoDaEtapa($atual)) {
+            $erros['etapa'] = 'É o único status ativo da etapa ' . mb_strtolower(OS_ETAPAS[$atual->etapa]) . '. Cadastre ou ative outro nela antes.';
+        }
+
+        if (! $dados['ativo']) {
+            if ($atual->id === $inicial || $atual->id === $faturar) {
+                $erros['ativo'] = 'É o status ' . ($atual->id === $inicial ? 'de uma OS nova' : 'do Faturar') . '. Escolha outro nas regras antes de desativar.';
+            } elseif (osStatusUltimoAtivoDaEtapa($atual)) {
+                $erros['ativo'] = 'É o único status ativo da etapa ' . mb_strtolower(OS_ETAPAS[$atual->etapa]) . '. Cadastre ou ative outro nela antes.';
+            }
+        }
+
+        return $erros;
+    }
+}
+
+if (! function_exists('osStatusMotivoParaNaoExcluir')) {
+    /** Por que o status não pode ser excluído, ou null se pode. */
+    function osStatusMotivoParaNaoExcluir(object $status, int $osNoStatus, int $noHistorico, int $inicial, int $faturar): ?string
+    {
+        if ($status->id === $inicial || $status->id === $faturar) {
+            return 'É o status ' . ($status->id === $inicial ? 'de uma OS nova' : 'do Faturar') . '. Escolha outro nas regras antes.';
+        }
+        if ($osNoStatus > 0) {
+            return ($osNoStatus === 1 ? 'Uma OS está' : "{$osNoStatus} OS estão") . ' neste status. Passe as OS para outro status ou desative este.';
+        }
+        if ($noHistorico > 0) {
+            return 'O status aparece no histórico de OS. Desative-o para tirá-lo das listas sem perder o histórico.';
+        }
+        if (osStatusUltimoAtivoDaEtapa($status)) {
+            return 'É o único status ativo da etapa ' . mb_strtolower(OS_ETAPAS[$status->etapa]) . '. Cadastre ou ative outro nela antes.';
+        }
+
+        return null;
+    }
+}
+
+if (! function_exists('osStatusValidarRegras')) {
+    /**
+     * Erros das regras: status de uma OS nova e status do Faturar (ids).
+     *
+     * @return array<string, string>
+     */
+    function osStatusValidarRegras($inicial, $faturar): array
+    {
+        $erros = [];
+        $s = osStatusPorId($inicial);
+        if ($s === null || ! $s->ativo || in_array($s->etapa, OS_STATUS_INICIAL_RECUSADAS, true)) {
+            $erros['os_status_inicial'] = 'Escolha um status ativo, fora das etapas faturada e cancelada.';
+        }
+        $s = osStatusPorId($faturar);
+        if ($s === null || ! $s->ativo || in_array($s->etapa, OS_STATUS_FATURAR_RECUSADAS, true)) {
+            $erros['os_status_faturar'] = 'Escolha um status ativo, fora das etapas orçamento e cancelada.';
+        }
+
+        return $erros;
+    }
+}
+
+if (! function_exists('osStatusOpcoesDaRegra')) {
+    /**
+     * Opções do select de uma regra: ativos fora das etapas recusadas.
+     *
+     * @param  list<string>  $recusadas
+     * @return array<int, string>
+     */
+    function osStatusOpcoesDaRegra(array $recusadas): array
+    {
+        $opcoes = [];
+        foreach (osStatusAtivos() as $s) {
+            if (! in_array($s->etapa, $recusadas, true)) {
+                $opcoes[$s->id] = $s->nome . ' (' . OS_ETAPAS[$s->etapa] . ')';
+            }
+        }
+
+        return $opcoes;
+    }
+}
+
+if (! function_exists('osStatusAoDesfaturar')) {
+    /**
+     * Status de uma OS quando a fatura dela é excluída. Se a última mudança
+     * de status foi a do Faturar e a OS continua no status que ele aplicou,
+     * volta ao status de antes; senão fica onde está. Em nenhum caso fica numa
+     * etapa faturada (sem fatura): aí vai para o primeiro status ativo da etapa
+     * finalizada, como na v5.
+     *
+     * @param  object|null  $ultima  última linha de os_historico da OS (origem, status_anterior_id, status_novo_id)
+     */
+    function osStatusAoDesfaturar(int $statusAtual, ?object $ultima): int
+    {
+        $destino = $statusAtual;
+        if ($ultima !== null && ($ultima->origem ?? null) === 'faturamento'
+            && (int) $ultima->status_novo_id === $statusAtual && $ultima->status_anterior_id !== null
+            && osStatusPorId($ultima->status_anterior_id) !== null) {
+            $destino = (int) $ultima->status_anterior_id;
+        }
+
+        if (osStatusPorId($destino)?->etapa !== 'faturada') {
+            return $destino;
+        }
+        foreach (osStatusDasEtapas('finalizada') as $s) {
+            if ($s->ativo) {
+                return $s->id;
+            }
+        }
+
+        return osStatusInicialId();
     }
 }

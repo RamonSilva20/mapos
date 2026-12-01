@@ -78,7 +78,7 @@ final class Lancamentos extends Modulo
                 ->erros(404),
 
             Rota::delete('/lancamentos/{id}', [self::class, 'excluir'])->permissao('dLancamento')->tag($tag)
-                ->resumo('Exclui um lançamento', 'A OS ou venda faturada com ele volta para `Finalizado`, sem fatura.')
+                ->resumo('Exclui um lançamento', 'A venda faturada com ele volta para `Finalizado`, sem fatura. A OS volta ao status de antes do faturamento, se não mudou depois dele; senão fica onde está (de um status da etapa `faturada`, vai para o primeiro ativo da etapa `finalizada`).')
                 ->semConteudo()
                 ->erros(404),
         ];

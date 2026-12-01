@@ -50,7 +50,7 @@ final class ApiRecursosTest extends MaposTestCase
     public function testOsConverteOTextoGravadoEmTextoPuroETotaisEmDinheiro(): void
     {
         $os = (object) [
-            'idOs' => '42', 'status' => 'Finalizado', 'clientes_id' => '7', 'nomeCliente' => 'Ana', 'documento' => '', 'email' => 'a@x.com',
+            'idOs' => '42', 'status' => 'Finalizado', 'status_id' => '7', 'status_etapa' => 'finalizada', 'clientes_id' => '7', 'nomeCliente' => 'Ana', 'documento' => '', 'email' => 'a@x.com',
             'telefone_cliente' => '119', 'celular_cliente' => '', 'usuarios_id' => '3', 'nome' => 'Técnico', 'dataInicial' => '2026-11-01',
             'dataFinal' => '2026-11-10', 'garantia' => '90', 'garantias_id' => null, 'descricaoProduto' => "iPhone<br>\nTela &lt;quebrada&gt;",
             'defeito' => '<p>Não liga</p>', 'observacoes' => '', 'laudoTecnico' => '', 'faturado' => '0', 'lancamento' => null,
@@ -65,7 +65,7 @@ final class ApiRecursosTest extends MaposTestCase
             'servicos' => [$servico],
             'anexos' => [(object) ['idAnexos' => '5', 'anexo' => 'foto.jpg', 'thumb' => 'thumb_foto.jpg', 'path' => '/servidor/secreto']],
             'anotacoes' => [(object) ['idAnotacoes' => '1', 'anotacao' => '[Ana] Ligou', 'data_hora' => '2026-11-02 10:00:00']],
-            'historico' => [(object) ['status_anterior' => null, 'status_novo' => 'Aberto', 'usuarios_id' => null, 'data_hora' => '2026-11-01 08:00:00']],
+            'historico' => [(object) ['status_anterior' => null, 'status_anterior_id' => null, 'status_novo' => 'Aberto', 'status_novo_id' => '3', 'origem' => 'cliente', 'usuarios_id' => null, 'data_hora' => '2026-11-01 08:00:00']],
             'cobranca_id' => null,
         ], 'http://mapos.test/api/v2/os/42');
 
@@ -73,6 +73,8 @@ final class ApiRecursosTest extends MaposTestCase
         $this->assertSame("iPhone\nTela <quebrada>", $saida['descricao_produto']);
         $this->assertSame('Não liga', $saida['defeito']);
         $this->assertSame('2027-02-08', $saida['garantia_ate']);
+        $this->assertSame([7, 'finalizada'], [$saida['status_id'], $saida['etapa']]);
+        $this->assertSame(['status_anterior_id' => null, 'status_novo_id' => 3, 'origem' => 'cliente'], array_intersect_key($saida['historico'][0], ['status_anterior_id' => 0, 'status_novo_id' => 0, 'origem' => 0]));
         $this->assertSame('200.00', $saida['totais']['total']);
         $this->assertSame(['tipo' => 'porcento', 'valor' => '10.00'], $saida['produtos'][0]['desconto']);
         $this->assertSame('50.00', $saida['servicos'][0]['preco'], 'Serviço sem preço na OS usa o do cadastro.');
@@ -82,10 +84,11 @@ final class ApiRecursosTest extends MaposTestCase
 
     public function testResumosDeOsEVendaUsamOTotalComDesconto(): void
     {
-        $os = OrdemDeServico::resumoDe((object) ['idOs' => '1', 'status' => 'Aberto', 'clientes_id' => '7', 'nomeCliente' => 'Ana', 'usuarios_id' => null, 'responsavel' => null,
+        $os = OrdemDeServico::resumoDe((object) ['idOs' => '1', 'status' => 'Aberto', 'status_id' => '3', 'status_etapa' => 'aberta', 'clientes_id' => '7', 'nomeCliente' => 'Ana', 'usuarios_id' => null, 'responsavel' => null,
             'dataInicial' => '2026-11-01', 'dataFinal' => null, 'descricaoProduto' => 'x', 'faturado' => '0', 'valor_desconto' => '90', 'totalProdutos' => '60', 'totalServicos' => '40']);
         $this->assertSegueOSchema(OrdemDeServico::schemaResumo(), $os);
         $this->assertSame('90.00', $os['total']);
+        $this->assertSame([3, 'aberta'], [$os['status_id'], $os['etapa']]);
 
         $venda = Venda::resumoDe((object) ['idVendas' => '3', 'status' => 'Faturado', 'clientes_id' => '7', 'nomeCliente' => 'Ana', 'usuarios_id' => '2', 'vendedor' => 'Bia',
             'dataVenda' => '2026-11-01', 'faturado' => '1', 'garantia' => '30', 'valor_desconto' => '0', 'totalItens' => '120.5']);

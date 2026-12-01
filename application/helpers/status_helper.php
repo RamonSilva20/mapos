@@ -43,6 +43,20 @@ if (! function_exists('osStatusPill')) {
     }
 }
 
+if (! function_exists('osFaturadaPill')) {
+    /**
+     * Tag "Faturada" ao lado do status, quando a OS tem fatura mas o status
+     * não é da etapa faturada (o Faturar foi configurado para outro status,
+     * como Finalizado). null quando o status já diz isso ou não há fatura.
+     *
+     * @return array{label: string, variant: string}|null
+     */
+    function osFaturadaPill(object $os): ?array
+    {
+        return (int) ($os->faturado ?? 0) === 1 && osEtapa($os) !== 'faturada' ? ['label' => 'Faturada', 'variant' => 'roxo'] : null;
+    }
+}
+
 if (! function_exists('vendaStatusPill')) {
     /**
      * Props do pill-status para o status de uma venda. Status desconhecido

@@ -46,7 +46,20 @@ Na v6 os status da OS ficam num cadastro (tabela `os_status`) e cada um pertence
 - **Configurações novas:** `os_status_inicial` (status de uma OS nova; na v5, "Aberto") e `os_status_faturar` (status aplicado ao Faturar; na v5, "Faturado").
 - **Tabelas antigas:** a `os_status` é criada com o mesmo charset e collation da tabela `os`, então funciona em bancos vindos da 4.x em `latin1`.
 
-Diferença de comportamento em relação à v5: na impressão térmica, o PIX aparece nos status das etapas orçamento e finalizada, ou seja, também em "Negociação" (na v5, só em "Orçamento" e "Finalizado").
+Depois de atualizar, os status são configurados em **Configurações > Status da OS** (permissão "Configurar sistema", `cSistema`):
+
+- cadastrar, renomear, mudar a cor, ordenar, tirar da listagem sem filtro e desativar;
+- a etapa de um status não muda enquanto houver OS nele (crie outro status na etapa nova e passe as OS para ele);
+- excluir só um status sem OS e sem histórico; os outros podem ser desativados;
+- as etapas aberta, finalizada e cancelada mantêm sempre ao menos um status ativo;
+- as **regras**: o status de uma OS nova (fora das etapas faturada e cancelada) e o **status ao faturar** (fora das etapas orçamento e cancelada). Faturar para um status fora da etapa faturada, como "Finalizado", deixa a OS fechada como antes e mostra a marca "Faturada" ao lado do status.
+
+Cada mudança vai para a Auditoria.
+
+Diferenças de comportamento em relação à v5:
+
+- **Excluir a fatura de uma OS** (excluir o lançamento): a OS volta ao status que tinha antes do Faturar, se ninguém mudou o status depois. Se mudou, fica no status atual. Na v5 ela ia sempre para "Finalizado", o que ainda acontece quando o status é da etapa faturada e não há histórico do faturamento (OS faturadas antes da v6).
+- **Impressão térmica:** o PIX aparece nos status das etapas orçamento e finalizada, ou seja, também em "Negociação" (na v5, só em "Orçamento" e "Finalizado").
 
 Enquanto a migration não roda, a API responde `503` com `codigo: banco_desatualizado`.
 
@@ -66,6 +79,7 @@ O que muda para quem integra:
 - **Cobertura:** a v2 cobre todo o painel. Além do que a v1 tinha, há vendas, financeiro, cobranças, relatórios (JSON, PDF e XLSX), termos de garantia, arquivos, usuários, grupos de permissão, emitente, configurações, auditoria, fila de e-mails, backup e atualização do sistema.
 - **Permissões:** lidas do banco a cada chamada, como antes. Todas as rotas exigem a mesma permissão da tela equivalente do painel; `GET /emitente` exige `cEmitente`, `vOs` ou `vVenda`.
 - **Estoque:** igual ao painel. Incluir um produto sem saldo é recusado (`422`); reabrir uma OS ou venda cancelada debita o estoque mesmo que ele fique negativo.
+- **Status da OS:** configuráveis (veja "Status da OS" acima). A OS traz `status` (nome), `status_id` e `etapa`; para decidir regras, use a `etapa`, porque o nome pode ser trocado pelo usuário. `GET /os/opcoes` lista os status (`id`, `nome`, `etapa`, `cor`, `ativo`, `listar`) e os ids do status de uma OS nova e do Faturar. Na entrada, envie `status_id` (ou `status` pelo nome); a listagem filtra por `status`, `status_id` ou `etapa`. O histórico traz os ids e a `origem` de cada mudança.
 - **Endereços nas respostas** (`Location`, links de anexos, `servers` do OpenAPI) incluem o `index.php` quando a instalação não tem a regra de rewrite.
 - **Limite de requisições** (`API_RATE_LIMIT`) e **CORS** (`API_CORS_ORIGINS`) continuam no `.env`. Login, renovação, captcha e recuperação de senha têm um limite próprio, mais baixo.
 
