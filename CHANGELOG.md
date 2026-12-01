@@ -22,6 +22,9 @@ API reescrita do zero: a v2, em `/api/v2`, com documentação navegável em `/ap
 ### Removed
 - API v1 (`/api/v1`), `REST_Controller`, `Authorization_Token`, `Refresh_token` e as colunas `token_versao`.
 
+### Fixed
+- O instalador não exige mais `allow_url_fopen`: o Map-OS faz as requisições externas com cURL, que já é requisito.
+
 ## [5.3.2] - 2026-11-16
 
 URL base da API nas configurações e links sem sublinhado. Sem migration e sem variável nova no `.env`. Na primeira vez depois de atualizar, recarregue o painel com Ctrl+F5.

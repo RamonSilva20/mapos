@@ -535,12 +535,6 @@ parameters:
 			path: install/view/pre-installation.php
 
 		-
-			message: '#^Variable \$allow_url_fopen_success might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: install/view/pre-installation.php
-
-		-
 			message: '#^Variable \$current_php_version might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1
