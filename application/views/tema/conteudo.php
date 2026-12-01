@@ -94,6 +94,8 @@
               </div>
             </div>
             <div class="my-1 border-t border-border" role="separator"></div>
+            <?php // Escondido até o navegador oferecer a instalação (modules/pwa/registrar.js, docs/pwa.md).?>
+            <button type="button" data-pwa-instalar class="hidden w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-text hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-ring"><?= icon('download', ['class' => 'size-[18px] text-muted']) ?>Instalar aplicativo</button>
             <a href="<?= e(site_url('mine')) ?>" target="_blank" rel="noopener" class="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-text hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-ring"><?= icon('circle-user', ['class' => 'size-[18px] text-muted']) ?>Área do Cliente</a>
             <a href="<?= e(site_url('mapos/minhaConta')) ?>" class="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-text hover:bg-surface-subtle focus-visible:outline-3 focus-visible:outline-ring"><?= icon('id-card', ['class' => 'size-[18px] text-muted']) ?>Meu Perfil</a>
             <div class="my-1 border-t border-border" role="separator"></div>

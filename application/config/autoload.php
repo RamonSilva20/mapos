@@ -55,9 +55,12 @@ $autoload['packages'] = [];
 |	$autoload['libraries'] = array('database', 'session', 'xmlrpc');
 */
 
-// A API v2 é sem estado: nenhuma requisição dela abre sessão nem grava cookie.
-$requisicaoDaApi = isset($GLOBALS['RTR']) && in_array(strtolower((string) $GLOBALS['RTR']->class), ['api_v2', 'api_docs'], true);
-$autoload['libraries'] = $requisicaoDaApi ? ['database', 'permission'] : ['database', 'session', 'permission'];
+// Requisições sem estado não abrem sessão nem gravam cookie: a API v2 e a
+// documentação dela, e o manifest, o service worker e a página offline do
+// aplicativo instalável (controller Pwa), que o navegador busca sem cookie
+// (sem sessão, nenhuma linha nova em ci_sessions a cada busca).
+$requisicaoSemSessao = isset($GLOBALS['RTR']) && in_array(strtolower((string) $GLOBALS['RTR']->class), ['api_v2', 'api_docs', 'pwa'], true);
+$autoload['libraries'] = $requisicaoSemSessao ? ['database', 'permission'] : ['database', 'session', 'permission'];
 
 /*
 | -------------------------------------------------------------------
@@ -68,7 +71,7 @@ $autoload['libraries'] = $requisicaoDaApi ? ['database', 'permission'] : ['datab
 |	$autoload['helper'] = array('url', 'file');
 */
 
-$autoload['helper'] = ['url', 'audit', 'date', 'validation', 'general', 'armazenamento', 'captcha', 'escape', 'tema', 'js', 'componente', 'icone', 'layout', 'listagem', 'status'];
+$autoload['helper'] = ['url', 'audit', 'date', 'validation', 'general', 'armazenamento', 'captcha', 'escape', 'tema', 'js', 'componente', 'icone', 'layout', 'listagem', 'status', 'pwa'];
 
 /*
 | -------------------------------------------------------------------

@@ -25,6 +25,11 @@
   <meta name="csp-nonce" content="<?= e(segurancaNonceAtual()) ?>">
   <?php } ?>
   <link rel="shortcut icon" type="image/png" href="<?= e(base_url('assets/img/favicon.png')) ?>">
+  <?php
+  $pwaContexto = 'painel';
+$pwaNomeSistema = (string) ($configuration['app_name'] ?: 'Map-OS');
+include APPPATH . 'views/tema/pwa.php';
+?>
   <script src="<?= e(assetUrl('assets/js/tema.js')) ?>"></script>
   <?php foreach ($layout['assets']['css'] as $arquivo) { ?>
   <link rel="stylesheet" href="<?= e(layoutUrlAsset($arquivo, base_url(), (string) config_item('app_version'))) ?>">
