@@ -158,4 +158,12 @@ final class ApiSchemaTest extends MaposTestCase
         $this->assertSame('validacao', $corpo['codigo']);
         $this->assertSame(['email' => 'Informe um e-mail válido.'], $corpo['erros']);
     }
+
+    public function testEnumAnulavelListaONullNoOpenApi(): void
+    {
+        $componentes = new Componentes();
+
+        $this->assertSame(['claro', 'escuro', null], Schema::enum(['claro', 'escuro'])->anulavel()->paraOpenApi($componentes)['enum']);
+        $this->assertSame(['claro', 'escuro'], Schema::enum(['claro', 'escuro'])->paraOpenApi($componentes)['enum']);
+    }
 }
