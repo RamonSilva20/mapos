@@ -34,7 +34,10 @@ final class OpenApi
         'Área do cliente' => ['Cliente: autenticação', 'Cliente: conta', 'Cliente: ordens de serviço', 'Cliente: compras', 'Cliente: cobranças'],
     ];
 
-    /** @param  array<string, string>  $tags */
+    /**
+     * @param  string                 $servidor  URL da API nesta instalação: site_url('api/v2'), com o index.php quando não há rewrite
+     * @param  array<string, string>  $tags
+     */
     public static function gerar(Roteador $roteador, string $servidor, string $versao, array $tags): array
     {
         $componentes = new Componentes();
@@ -74,7 +77,7 @@ final class OpenApi
                 'description' => self::introducao(),
                 'license' => ['name' => 'Apache-2.0', 'identifier' => 'Apache-2.0'],
             ],
-            'servers' => [['url' => rtrim($servidor, '/') . '/api/v2', 'description' => 'Esta instalação']],
+            'servers' => [['url' => rtrim($servidor, '/'), 'description' => 'Esta instalação']],
             'tags' => array_map(
                 static fn (string $nome, string $descricao): array => ['name' => $nome, 'description' => $descricao],
                 array_keys(array_intersect_key($tags, $usadas)),

@@ -20,11 +20,22 @@ final class Configuracao
         public readonly array $origensCors = [],
         public readonly int $limitePorMinuto = 300,
         public readonly bool $producao = false,
+        public readonly string $urlBase = '',
     ) {
     }
 
+    /**
+     * Endereço da API nesta instalação (Location, links de anexos). Vem de
+     * site_url('api/v2'), que inclui o index.php quando a instalação não tem
+     * a regra de rewrite; sem ele, o emissor + /api/v2.
+     */
+    public function urlDaApi(): string
+    {
+        return $this->urlBase !== '' ? rtrim($this->urlBase, '/') : $this->emissor . '/api/v2';
+    }
+
     /** @param  array<string, mixed>  $env */
-    public static function doAmbiente(array $env, string $emissor, bool $producao): self
+    public static function doAmbiente(array $env, string $emissor, bool $producao, string $urlBase = ''): self
     {
         $inteiro = static fn (string $nome, int $padrao, int $min, int $max): int => max($min, min($max, (int) (($env[$nome] ?? '') !== '' ? $env[$nome] : $padrao)));
 
@@ -37,6 +48,7 @@ final class Configuracao
             array_values(array_filter(array_map('trim', explode(',', (string) ($env['API_CORS_ORIGINS'] ?? ''))))),
             max(0, (int) ($env['API_RATE_LIMIT'] ?? 300)),
             $producao,
+            $urlBase,
         );
     }
 

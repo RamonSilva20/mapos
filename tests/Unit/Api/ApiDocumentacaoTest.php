@@ -33,7 +33,7 @@ final class ApiDocumentacaoTest extends MaposTestCase
 
     private function especificacao(): array
     {
-        return OpenApi::gerar(Rotas::roteador(), 'http://mapos.test/', '5.5.0', Rotas::TAGS);
+        return OpenApi::gerar(Rotas::roteador(), 'http://mapos.test/index.php/api/v2', '5.5.0', Rotas::TAGS);
     }
 
     public function testSoAsRotasDeEntradaSaoPublicas(): void
@@ -100,7 +100,7 @@ final class ApiDocumentacaoTest extends MaposTestCase
         $spec = $this->especificacao();
 
         $this->assertSame('3.1.0', $spec['openapi']);
-        $this->assertSame('http://mapos.test/api/v2', $spec['servers'][0]['url']);
+        $this->assertSame('http://mapos.test/index.php/api/v2', $spec['servers'][0]['url'], 'Com o index.php: funciona sem a regra de rewrite.');
         $this->assertNotFalse(json_encode($spec));
 
         $operacoes = [];

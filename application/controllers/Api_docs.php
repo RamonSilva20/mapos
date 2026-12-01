@@ -38,7 +38,7 @@ class Api_docs extends CI_Controller
             ->set_header('Access-Control-Allow-Origin: *')
             ->set_header('Cache-Control: public, max-age=300')
             ->set_output(json_encode(
-                OpenApi::gerar(Rotas::roteador(), base_url(), (string) $this->config->item('app_version'), Rotas::TAGS),
+                OpenApi::gerar(Rotas::roteador(), site_url('api/v2'), (string) $this->config->item('app_version'), Rotas::TAGS),
                 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT
             ));
     }

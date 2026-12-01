@@ -28,7 +28,7 @@ class Api_v2 extends CI_Controller
         $api = new Api(
             $this,
             Rotas::roteador(),
-            Configuracao::doAmbiente($_ENV, base_url(), ENVIRONMENT === 'production'),
+            Configuracao::doAmbiente($_ENV, base_url(), ENVIRONMENT === 'production', site_url('api/v2')),
             fn (): bool => migracoesPendentes($this->db) !== [],
         );
 

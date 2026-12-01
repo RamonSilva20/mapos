@@ -195,7 +195,7 @@ final class Contexto
 
     public function url(string $caminho): string
     {
-        return $this->configuracao->emissor . '/api/v2/' . ltrim($caminho, '/');
+        return $this->configuracao->urlDaApi() . '/' . ltrim($caminho, '/');
     }
 
     public function modelo(string $nome): object
