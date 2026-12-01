@@ -465,12 +465,14 @@ A descrição pode ser em português ou inglês — o histórico aceita ambos. P
 
 ## Abrindo um Pull Request
 
-1. Atualize a branch base a partir do upstream. **Enquanto a v5 está em desenvolvimento, a base é a `v5`**; correções da série 4.x vão para a `master`:
+1. Atualize a branch base a partir do upstream. **A base é a `master`** (a v6, a versão atual); correções da série 5 vão para a branch `5.x`:
 
    ```bash
-   git checkout v5
-   git pull upstream v5
+   git checkout master
+   git pull upstream master
    ```
+
+   Para uma correção da série 5, troque `master` por `5.x` nos dois comandos. A série 4.x só recebe correções de segurança, pelo branch `4.x`, combinadas antes com os mantenedores.
 
 2. Crie uma branch descritiva:
 
@@ -482,7 +484,7 @@ A descrição pode ser em português ou inglês — o histórico aceita ambos. P
 
 4. Teste manualmente o fluxo afetado. Se a mudança envolveu o banco, teste também a migration nos dois sentidos.
 
-5. Faça o push e abra o Pull Request contra a branch base (`v5` durante a pré-release da v5, `master` para a série 4.x) do repositório oficial.
+5. Faça o push e abra o Pull Request contra a branch base (`master` para a v6, `5.x` para correções da série 5) do repositório oficial.
 
 ### Checklist antes de enviar
 
@@ -495,7 +497,7 @@ A descrição pode ser em português ou inglês — o histórico aceita ambos. P
 - [ ] Alterações de schema têm migration com `up()` e `down()`.
 - [ ] A descrição explica o problema, a solução e como testar.
 - [ ] Há capturas de tela (antes/depois) quando a mudança é visual.
-- [ ] Issues relacionadas foram referenciadas (ex.: `Closes #123`). Como a `v5` não é a branch padrão do repositório, o `Closes` não fecha a issue sozinho: o mantenedor a fecha no merge.
+- [ ] Issues relacionadas foram referenciadas (ex.: `Closes #123`). Como a `master` é a branch padrão do repositório, o `Closes` fecha a issue sozinho no merge; num PR contra a `5.x` (que não é a branch padrão), ele não fecha, e o mantenedor fecha a issue no merge.
 - [ ] Se a mudança altera o que quem atualiza precisa fazer (variável nova no `.env`, migration, rota), a documentação em `docs/` ou o guia de migração foi atualizado.
 
 ### O que esperar
