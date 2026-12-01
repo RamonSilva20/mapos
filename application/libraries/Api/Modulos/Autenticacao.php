@@ -180,15 +180,16 @@ final class Autenticacao extends Modulo
     public function renovar(): Resposta
     {
         $dados = $this->ctx->corpo();
-        $renovado = $this->ctx->sessoes->renovar(Rota::USUARIO, $dados['refresh_token'], $this->ctx->requisicao->ip, $this->ctx->requisicao->userAgent());
+        $usuario = null;
+        $renovado = $this->ctx->sessoes->renovar(Rota::USUARIO, $dados['refresh_token'], $this->ctx->requisicao->ip, $this->ctx->requisicao->userAgent(), function (int $id, string $sessao) use (&$usuario): void {
+            $usuario = $this->db->where('idUsuarios', $id)->where('situacao', 1)->limit(1)->get('usuarios')->row();
+            if (! $usuario) {
+                $this->ctx->sessoes->encerrar($sessao, Rota::USUARIO, $id, 'conta_desativada');
 
-        $usuario = $this->db->where('idUsuarios', $renovado['titular_id'])->where('situacao', 1)->limit(1)->get('usuarios')->row();
-        if (! $usuario) {
-            $this->ctx->sessoes->encerrar($renovado['sessao'], Rota::USUARIO, $renovado['titular_id'], 'conta_desativada');
-
-            throw HttpErro::naoAutenticado('Sua conta está desativada.', 'conta_desativada');
-        }
-        $this->conferirConta($usuario);
+                throw HttpErro::naoAutenticado('Sua conta está desativada.', 'conta_desativada');
+            }
+            $this->conferirConta($usuario);
+        });
 
         return Resposta::dados($this->tokens($usuario, $renovado['sessao'], $renovado['refresh_token'], $renovado['refresh_expira_em']));
     }

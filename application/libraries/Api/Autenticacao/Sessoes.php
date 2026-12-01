@@ -55,8 +55,16 @@ final class Sessoes
         return ['sessao' => $identificador, 'refresh_token' => $token, 'refresh_expira_em' => $expira];
     }
 
-    /** @return array{sessao: string, tipo: string, titular_id: int, refresh_token: string, refresh_expira_em: int} */
-    public function renovar(string $tipo, string $token, ?string $ip, ?string $userAgent): array
+    /**
+     * Gira o refresh token. $conferirTitular (id do titular, identificador da
+     * sessão) roda antes de gastar o token: se a conta não pode mais entrar,
+     * a exceção dele sai sem queimar o refresh, e o app não cai na detecção
+     * de reuso ao tentar de novo.
+     *
+     * @param  null|callable(int, string): void  $conferirTitular
+     * @return array{sessao: string, tipo: string, titular_id: int, refresh_token: string, refresh_expira_em: int}
+     */
+    public function renovar(string $tipo, string $token, ?string $ip, ?string $userAgent, ?callable $conferirTitular = null): array
     {
         $agora = $this->agora();
         $linha = $token === '' ? null : $this->db
@@ -91,6 +99,9 @@ final class Sessoes
         }
         if (strtotime((string) $linha->token_expira_em) <= $agora) {
             throw $negar('refresh_expirado');
+        }
+        if ($conferirTitular !== null) {
+            $conferirTitular((int) $linha->titular_id, (string) $linha->identificador);
         }
 
         $this->db->set('usado_em', $this->data($agora))->where('id', (int) $linha->id)->where('usado_em IS NULL', null, false)->update(self::TABELA_TOKENS);

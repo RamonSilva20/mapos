@@ -324,6 +324,33 @@ final class ApiNucleoTest extends MaposTestCase
         $this->assertSame(401, $this->chamar('POST', '/auth/renovar', [], json_encode(['refresh_token' => $renovado->corpo['data']['refresh_token']]))->status);
     }
 
+    public function testRenovacaoRecusadaPelaContaNaoGastaORefreshToken(): void
+    {
+        $id = ApiTabelas::usuario($this->db, 'ana@x.com', ApiTabelas::grupo($this->db, 'G', ['vCliente']));
+        $refresh = $this->chamar('POST', '/auth/login', [], '{"email":"ana@x.com","senha":"senha-certa-123"}')->corpo['data']['refresh_token'];
+        $corpo = json_encode(['refresh_token' => $refresh]);
+
+        $this->db->where('idUsuarios', $id)->update('usuarios', ['dataExpiracao' => '2000-01-01']);
+        $this->assertSame('conta_expirada', $this->chamar('POST', '/auth/renovar', [], $corpo)->corpo['codigo']);
+        $this->assertSame('conta_expirada', $this->chamar('POST', '/auth/renovar', [], $corpo)->corpo['codigo'], 'A segunda tentativa não vira reuso: o token não foi gasto.');
+
+        $this->db->where('idUsuarios', $id)->update('usuarios', ['dataExpiracao' => null]);
+        $this->assertSame(200, $this->chamar('POST', '/auth/renovar', [], $corpo)->status, 'Com a conta liberada, o mesmo refresh token renova.');
+    }
+
+    public function testRenovacaoDeContaDesativadaEncerraASessao(): void
+    {
+        $id = ApiTabelas::usuario($this->db, 'ana@x.com', ApiTabelas::grupo($this->db, 'G', ['vCliente']));
+        $refresh = $this->chamar('POST', '/auth/login', [], '{"email":"ana@x.com","senha":"senha-certa-123"}')->corpo['data']['refresh_token'];
+
+        $this->db->where('idUsuarios', $id)->update('usuarios', ['situacao' => 0]);
+        $resposta = $this->chamar('POST', '/auth/renovar', [], json_encode(['refresh_token' => $refresh]));
+
+        $this->assertSame(401, $resposta->status);
+        $this->assertSame('conta_desativada', $resposta->corpo['codigo']);
+        $this->assertSame('conta_desativada', $this->db->get('api_sessoes')->row()->motivo);
+    }
+
     public function testLoginDeQuemTemDoisFatoresDevolveDesafioENaoTokens(): void
     {
         ApiTabelas::usuario($this->db, 'ana@x.com', ApiTabelas::grupo($this->db, 'G', ['vCliente']), ['totp_ativado_em' => '2026-01-01 00:00:00']);

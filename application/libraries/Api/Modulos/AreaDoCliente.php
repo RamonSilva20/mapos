@@ -224,11 +224,13 @@ final class AreaDoCliente extends Modulo
 
     public function renovar(): Resposta
     {
-        $renovado = $this->ctx->sessoes->renovar(Rota::CLIENTE, $this->ctx->corpo()['refresh_token'], $this->ctx->requisicao->ip, $this->ctx->requisicao->userAgent());
-        $cliente = $this->db->where('idClientes', $renovado['titular_id'])->limit(1)->get('clientes')->row();
-        if (! $cliente) {
-            throw HttpErro::naoAutenticado('Faça o login novamente.', 'conta_desativada');
-        }
+        $cliente = null;
+        $renovado = $this->ctx->sessoes->renovar(Rota::CLIENTE, $this->ctx->corpo()['refresh_token'], $this->ctx->requisicao->ip, $this->ctx->requisicao->userAgent(), function (int $id) use (&$cliente): void {
+            $cliente = $this->db->where('idClientes', $id)->limit(1)->get('clientes')->row();
+            if (! $cliente) {
+                throw HttpErro::naoAutenticado('Faça o login novamente.', 'conta_desativada');
+            }
+        });
 
         return Resposta::dados($this->tokens($cliente, $renovado['sessao'], $renovado['refresh_token'], $renovado['refresh_expira_em']));
     }
