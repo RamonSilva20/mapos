@@ -122,7 +122,7 @@ Quem está na 5.x atualiza em duas etapas:
 1. Atualize primeiro para a **5.3.3**, a última da série 5. Ela traz a trava do atualizador: ao subir de versão principal, a atualização pelo painel exige confirmação. As versões anteriores não têm essa trava.
 2. Depois siga o guia **[Migração do Map-OS 5.x para a v6](docs/migracao-5x-para-6.md)**: backup, variáveis do `.env`, migration e o que muda para quem usa a API.
 
-A mudança que quebra compatibilidade é a **API v1 (`/api/v1`) removida**, substituída pela API v2 (`/api/v2`). O aplicativo oficial do Map-OS já tem versão para a API v2; integrações próprias precisam ser migradas antes da atualização. A interface e os dados do painel não mudam.
+A mudança que quebra compatibilidade é a **API v1 (`/api/v1`) removida**, substituída pela API v2 (`/api/v2`). O aplicativo oficial do Map-OS já tem versão para a API v2; integrações próprias precisam ser migradas antes da atualização.
 
 Pelo painel (Configurações > Atualizar), a atualização para a 6.x só segue depois de marcar a confirmação "Li o guia de migração, fiz o backup e quero atualizar para a…".
 

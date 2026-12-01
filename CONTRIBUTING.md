@@ -472,7 +472,7 @@ A descrição pode ser em português ou inglês — o histórico aceita ambos. P
    git pull upstream master
    ```
 
-   Para uma correção da série 5, troque `master` por `5.x` nos dois comandos. A série 4.x só recebe correções de segurança, pelo branch `4.x`, combinadas antes com os mantenedores.
+   Para uma correção da série 5, troque `master` por `5.x` nos dois comandos. A série 4.x só recebe correções de segurança, pelo branch `4.x` (veja o [SECURITY.md](SECURITY.md)).
 
 2. Crie uma branch descritiva:
 
