@@ -297,7 +297,7 @@ if (! function_exists('configuracaoValores')) {
                 'sim_nao' => $post !== null ? in_array($post[$nome] ?? null, ['1', 'on'], true) : (string) $atual === '1',
                 'opcao' => $post !== null
                     ? (is_scalar($post[$nome] ?? null) ? (string) $post[$nome] : '')
-                    : (isset($campo['padrao']) && ! array_key_exists((string) $atual, $campo['opcoes']) ? (string) $campo['padrao'] : (string) $atual),
+                    : configuracaoOpcaoAtual($campo, $atual),
                 default => $post !== null ? (is_scalar($post[$nome] ?? null) ? (string) $post[$nome] : '') : (string) $atual,
             };
         }
@@ -443,6 +443,35 @@ if (! function_exists('emailFilaAssunto')) {
         $decodificado = function_exists('iconv_mime_decode') ? @iconv_mime_decode($assunto, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8') : mb_decode_mimeheader($assunto);
 
         return trim($decodificado !== false ? $decodificado : $assunto);
+    }
+}
+
+if (! function_exists('configuracaoOpcaoAtual')) {
+    /**
+     * Opção do select para o valor salvo. Fora da lista (um tempo em segundos
+     * de uma versão anterior, como API_TOKEN_EXPIRE_TIME=86400), vale a opção
+     * mais próxima, que é o que a API aplica depois de limitar o valor; assim
+     * salvar a aba não muda o comportamento sem o admin perceber. Sem número,
+     * vale o padrão do campo.
+     *
+     * @param  array<string, mixed>  $campo
+     */
+    function configuracaoOpcaoAtual(array $campo, mixed $atual): string
+    {
+        $atual = (string) $atual;
+        $opcoes = array_map('strval', array_keys($campo['opcoes'] ?? []));
+        if (! isset($campo['padrao']) || in_array($atual, $opcoes, true)) {
+            return $atual;
+        }
+
+        $numericas = array_filter($opcoes, 'ctype_digit');
+        if ($atual === '' || ! ctype_digit($atual) || $numericas === []) {
+            return (string) $campo['padrao'];
+        }
+
+        usort($numericas, static fn (string $a, string $b): int => [abs((int) $a - (int) $atual), (int) $a] <=> [abs((int) $b - (int) $atual), (int) $b]);
+
+        return $numericas[0];
     }
 }
 

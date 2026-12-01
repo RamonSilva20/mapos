@@ -51,8 +51,8 @@ class Migration_create_api_sessoes extends CI_Migration
             }
         }
 
-        $this->db->query('CREATE UNIQUE INDEX api_sessoes_identificador ON ' . $this->db->protect_identifiers('api_sessoes') . ' (identificador)');
-        $this->db->query('CREATE UNIQUE INDEX api_tokens_renovacao_hash ON ' . $this->db->protect_identifiers('api_tokens_renovacao') . ' (token_hash)');
+        $this->criarIndiceUnico('api_sessoes', 'api_sessoes_identificador', 'identificador');
+        $this->criarIndiceUnico('api_tokens_renovacao', 'api_tokens_renovacao_hash', 'token_hash');
 
         $this->dbforge->drop_table('api_refresh_tokens', true);
 
@@ -60,6 +60,19 @@ class Migration_create_api_sessoes extends CI_Migration
             if ($this->db->field_exists('token_versao', $tabela)) {
                 $this->dbforge->drop_column($tabela, 'token_versao');
             }
+        }
+    }
+
+    /**
+     * CREATE UNIQUE INDEX só quando o índice ainda não existe: se a migration
+     * parar no meio (as tabelas já criadas), rodar de novo não falha com
+     * "Duplicate key name".
+     */
+    private function criarIndiceUnico(string $tabela, string $indice, string $coluna): void
+    {
+        $existe = $this->db->query('SHOW INDEX FROM ' . $this->db->protect_identifiers($tabela) . ' WHERE Key_name = ?', [$indice])->num_rows() > 0;
+        if (! $existe) {
+            $this->db->query('CREATE UNIQUE INDEX ' . $indice . ' ON ' . $this->db->protect_identifiers($tabela) . ' (' . $this->db->protect_identifiers($coluna) . ')');
         }
     }
 

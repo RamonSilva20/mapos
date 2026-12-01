@@ -302,4 +302,15 @@ final class ConfiguracoesTest extends MaposTestCase
         $this->assertSame("\x89PNG", substr($png, 0, 4));
         $this->assertNotSame($uri, configuracaoQrDaApi('https://outra.com.br/api/v2'));
     }
+
+    public function testValidadeDoTokenForaDaListaMostraOQueAApiAplica(): void
+    {
+        // A v1 aceitava 1 dia; a v2 limita a 1 hora. O select mostra 1 hora,
+        // então salvar a aba não troca o valor efetivo por 15 minutos.
+        $this->assertSame('3600', configuracaoValores('api', null, [], ['API_TOKEN_EXPIRE_TIME' => '86400'])['API_TOKEN_EXPIRE_TIME']);
+        $this->assertSame('1800', configuracaoValores('api', null, [], ['API_TOKEN_EXPIRE_TIME' => '1800'])['API_TOKEN_EXPIRE_TIME']);
+        $this->assertSame('900', configuracaoValores('api', null, [], [])['API_TOKEN_EXPIRE_TIME'], 'Sem valor, o padrão.');
+        $this->assertSame('900', configuracaoValores('api', null, [], ['API_TOKEN_EXPIRE_TIME' => 'lixo'])['API_TOKEN_EXPIRE_TIME']);
+        $this->assertSame('2592000', configuracaoValores('api', null, [], ['API_REFRESH_TOKEN_EXPIRE_TIME' => '2000000'])['API_REFRESH_TOKEN_EXPIRE_TIME']);
+    }
 }
