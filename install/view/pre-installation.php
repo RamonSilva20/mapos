@@ -7,7 +7,6 @@ defined('INSTALADOR') || exit;
  * @var string $current_php_version
  * @var string $php_version_required
  * @var bool   $php_version_success
- * @var bool   $allow_url_fopen_success
  * @var bool   $vendor_success
  * @var bool   $all_requirement_success
  */
@@ -32,12 +31,6 @@ $celula = 'border-b border-border px-3 py-2';
           <td class="<?= $celula ?>"><?= htmlspecialchars($current_php_version, ENT_QUOTES) ?></td>
           <td class="<?= $celula ?>"><?= htmlspecialchars($php_version_required, ENT_QUOTES) ?> ou superior</td>
           <td class="<?= $celula ?> text-center"><?= instalador_status($php_version_success) ?></td>
-        </tr>
-        <tr>
-          <td class="<?= $celula ?>">allow_url_fopen</td>
-          <td class="<?= $celula ?>"><?= $allow_url_fopen_success ? 'On' : 'Off' ?></td>
-          <td class="<?= $celula ?>">On</td>
-          <td class="<?= $celula ?> text-center"><?= instalador_status($allow_url_fopen_success) ?></td>
         </tr>
         <tr>
           <td class="<?= $celula ?>">Dependências (application/vendor)</td>

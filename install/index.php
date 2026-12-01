@@ -19,7 +19,6 @@ if (! file_exists($settings_file)) {
 }
 
 $php_version_success = false;
-$allow_url_fopen_success = false;
 
 $php_version_required = '8.5';
 $current_php_version = PHP_VERSION;
@@ -29,16 +28,11 @@ if (version_compare($current_php_version, $php_version_required) >= 0) {
     $php_version_success = true;
 }
 
-//check allow_url_fopen
-if (ini_get('allow_url_fopen')) {
-    $allow_url_fopen_success = true;
-}
-
 //check the Composer dependencies (application/vendor): without them neither the system nor the migrations start
 $vendor_success = instaladorTemDependencias();
 
 //check if all requirement is success
-if ($php_version_success && $allow_url_fopen_success && $vendor_success) {
+if ($php_version_success && $vendor_success) {
     $all_requirement_success = true;
 } else {
     $all_requirement_success = false;
