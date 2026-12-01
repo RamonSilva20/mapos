@@ -124,6 +124,24 @@ final class OrdemDeServico
         ])->nome('OrdemDeServico');
     }
 
+    /**
+     * Campos que a área do cliente não mostra (conecte/visualizar_os.php): as
+     * anotações internas e o histórico de status, que traz os funcionários.
+     */
+    public const SO_DO_PAINEL = ['anotacoes', 'historico'];
+
+    /** OS vista pelo cliente: o schema da OS sem SO_DO_PAINEL. */
+    public static function schemaDoCliente(): Schema
+    {
+        return self::$cache['cliente'] ??= self::schema()->sem(self::SO_DO_PAINEL)->nome('OsDoCliente');
+    }
+
+    /** @param  array<string, mixed>  $partes */
+    public static function doCliente(object $os, array $partes, string $urlBase): array
+    {
+        return array_diff_key(self::de($os, $partes + ['anotacoes' => [], 'historico' => []], $urlBase), array_flip(self::SO_DO_PAINEL));
+    }
+
     public static function schemaResumo(): Schema
     {
         return self::$cache['resumo'] ??= Schema::objeto([

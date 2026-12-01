@@ -99,6 +99,25 @@ final class Cobrancas extends Modulo
         ])->nome('Cobranca');
     }
 
+    /**
+     * Campos que a área do cliente não mostra (conecte/cobrancas.php): o id da
+     * cobrança no gateway e a mensagem interna.
+     */
+    public const SO_DO_PAINEL = ['id_no_gateway', 'mensagem'];
+
+    /** Cobrança vista pelo cliente: o schema sem SO_DO_PAINEL. */
+    public static function schemaDoCliente(): Schema
+    {
+        static $schema = null;
+
+        return $schema ??= self::schema()->sem(self::SO_DO_PAINEL)->nome('CobrancaDoCliente');
+    }
+
+    public function doCliente(object $c): array
+    {
+        return array_diff_key($this->de($c), array_flip(self::SO_DO_PAINEL));
+    }
+
     public function de(object $c): array
     {
         $origem = $c->os_id ? ['tipo' => 'os', 'id' => (int) $c->os_id] : ($c->vendas_id ? ['tipo' => 'venda', 'id' => (int) $c->vendas_id] : null);

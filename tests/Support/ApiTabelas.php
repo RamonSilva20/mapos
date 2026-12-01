@@ -7,6 +7,7 @@ final class ApiTabelas
         $db->query('CREATE TABLE api_sessoes (id INTEGER PRIMARY KEY AUTOINCREMENT, identificador TEXT UNIQUE, tipo TEXT, titular_id INTEGER, dispositivo TEXT, ip TEXT, user_agent TEXT,
             criada_em TEXT, ultimo_uso_em TEXT, expira_em TEXT, revogada_em TEXT, motivo TEXT)');
         $db->query('CREATE TABLE api_tokens_renovacao (id INTEGER PRIMARY KEY AUTOINCREMENT, sessao_id INTEGER, token_hash TEXT UNIQUE, criado_em TEXT, expira_em TEXT, usado_em TEXT)');
+        $db->query('CREATE TABLE api_captchas (jti TEXT PRIMARY KEY, expira_em TEXT, usado_em TEXT)');
         $db->query('CREATE TABLE api_rate_limit (chave TEXT, janela INTEGER, total INTEGER DEFAULT 0, PRIMARY KEY (chave, janela))');
         $db->query('CREATE TABLE logs (idLogs INTEGER PRIMARY KEY AUTOINCREMENT, usuario TEXT, tarefa TEXT, data TEXT, hora TEXT, ip TEXT)');
         $db->query('CREATE TABLE permissoes (idPermissao INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT, permissoes TEXT, situacao INTEGER, data TEXT, exigir_2fa INTEGER DEFAULT 0)');

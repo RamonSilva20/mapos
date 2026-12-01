@@ -434,7 +434,7 @@ final class Administracao extends Modulo
             'format' => 'zip',
             'foreign_key_checks' => false,
             'filename' => 'backup' . date('d-m-Y') . '.sql',
-            'ignore' => ['ci_sessions', 'login_attempts', 'api_sessoes', 'api_tokens_renovacao', 'api_rate_limit', 'resets_de_senha'],
+            'ignore' => ['ci_sessions', 'login_attempts', 'api_sessoes', 'api_tokens_renovacao', 'api_captchas', 'api_rate_limit', 'resets_de_senha'],
         ]);
         $this->ctx->auditar('Efetuou backup do banco de dados.');
 

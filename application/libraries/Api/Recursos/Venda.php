@@ -30,6 +30,24 @@ final class Venda
         ])->nome('Venda');
     }
 
+    /**
+     * Campos que a área do cliente não mostra (conecte/visualizar_compra.php):
+     * as observações internas da venda.
+     */
+    public const SO_DO_PAINEL = ['observacoes'];
+
+    /** Compra vista pelo cliente: o schema da venda sem SO_DO_PAINEL. */
+    public static function schemaDoCliente(): Schema
+    {
+        return self::$cache['cliente'] ??= self::schema()->sem(self::SO_DO_PAINEL)->nome('CompraDoCliente');
+    }
+
+    /** @param  array<string, mixed>  $partes */
+    public static function doCliente(object $venda, array $partes): array
+    {
+        return array_diff_key(self::de($venda, $partes), array_flip(self::SO_DO_PAINEL));
+    }
+
     public static function schemaResumo(): Schema
     {
         return self::$cache['resumo'] ??= Schema::objeto([

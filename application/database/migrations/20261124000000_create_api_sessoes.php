@@ -35,7 +35,17 @@ class Migration_create_api_sessoes extends CI_Migration
         $this->dbforge->add_key('expira_em');
         $this->dbforge->create_table('api_tokens_renovacao', true, ['ENGINE' => 'InnoDB']);
 
-        foreach (['api_sessoes', 'api_tokens_renovacao'] as $tabela) {
+        // Captchas do cadastro da área do cliente: cada um vale uma tentativa.
+        $this->dbforge->add_field([
+            'jti' => ['type' => 'CHAR', 'constraint' => 24],
+            'expira_em' => ['type' => 'DATETIME'],
+            'usado_em' => ['type' => 'DATETIME', 'null' => true],
+        ]);
+        $this->dbforge->add_key('jti', true);
+        $this->dbforge->add_key('expira_em');
+        $this->dbforge->create_table('api_captchas', true, ['ENGINE' => 'InnoDB']);
+
+        foreach (['api_sessoes', 'api_tokens_renovacao', 'api_captchas'] as $tabela) {
             if (! $this->db->table_exists($tabela)) {
                 throw new RuntimeException("Não foi possível criar a tabela {$tabela}; veja o log da aplicação.");
             }
@@ -55,6 +65,7 @@ class Migration_create_api_sessoes extends CI_Migration
 
     public function down()
     {
+        $this->dbforge->drop_table('api_captchas', true);
         $this->dbforge->drop_table('api_tokens_renovacao', true);
         $this->dbforge->drop_table('api_sessoes', true);
 

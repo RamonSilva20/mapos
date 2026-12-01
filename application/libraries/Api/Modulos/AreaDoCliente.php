@@ -61,7 +61,7 @@ final class AreaDoCliente extends Modulo
                 ->erros(404),
 
             Rota::get('/cliente/auth/captcha', [self::class, 'captcha'])->publica()->limite('captcha')->tag($auth)
-                ->resumo('Captcha do cadastro', 'Mostre a imagem e envie o `desafio` com o texto digitado em `POST /cliente/auth/cadastro`. Vale 10 minutos.')
+                ->resumo('Captcha do cadastro', 'Mostre a imagem e envie o `desafio` com o texto digitado em `POST /cliente/auth/cadastro`. Vale 10 minutos e uma tentativa: errou ou o cadastro foi recusado, peça outro.')
                 ->dados(Schema::objeto([
                     'imagem' => Schema::texto()->obrigatorio()->descricao('PNG como data URI.'),
                     'desafio' => Schema::texto()->obrigatorio(),
@@ -69,7 +69,7 @@ final class AreaDoCliente extends Modulo
                 ])),
 
             Rota::post('/cliente/auth/cadastro', [self::class, 'cadastrar'])->publica()->limite('cadastro')->tag($auth)
-                ->resumo('Cria a conta do cliente', 'Exige o captcha. Depois do cadastro, entre com `POST /cliente/auth/login`.')
+                ->resumo('Cria a conta do cliente', 'Exige o captcha, que vale uma tentativa (`422 captcha_usado` no reuso). Depois do cadastro, entre com `POST /cliente/auth/login`.')
                 ->corpo(self::entradaConta(true)->com([
                     'captcha_desafio' => Schema::texto()->obrigatorio()->max(2000),
                     'captcha_resposta' => Schema::texto()->obrigatorio()->max(20),
@@ -122,12 +122,12 @@ final class AreaDoCliente extends Modulo
                     'defeito' => Schema::texto()->max(2000),
                     'observacoes' => Schema::texto()->max(2000),
                 ]))
-                ->criado(OrdemDeServico::schema())
+                ->criado(OrdemDeServico::schemaDoCliente())
                 ->erros(503),
 
             Rota::get('/cliente/os/{id}', [self::class, 'verOs'])->doCliente()->tag($os)
-                ->resumo('Mostra uma OS do cliente', 'Sem as anotações internas.')
-                ->dados(OrdemDeServico::schema())
+                ->resumo('Mostra uma OS do cliente', 'Sem as anotações internas e sem o histórico de status, como na área do cliente do painel.')
+                ->dados(OrdemDeServico::schemaDoCliente())
                 ->erros(404),
 
             Rota::get('/cliente/os/{id}/anexos/{anexo}', [self::class, 'anexo'])->doCliente()->tag($os)
@@ -147,8 +147,8 @@ final class AreaDoCliente extends Modulo
                 ->lista(Venda::schemaResumo()),
 
             Rota::get('/cliente/compras/{id}', [self::class, 'verCompra'])->doCliente()->tag($compras)
-                ->resumo('Mostra uma compra do cliente')
-                ->dados(Venda::schema())
+                ->resumo('Mostra uma compra do cliente', 'Sem as observações internas da venda.')
+                ->dados(Venda::schemaDoCliente())
                 ->erros(404),
 
             Rota::get('/cliente/compras/{id}/pix', [self::class, 'pixCompra'])->doCliente()->tag($compras)
@@ -159,7 +159,7 @@ final class AreaDoCliente extends Modulo
             Rota::get('/cliente/cobrancas', [self::class, 'cobrancas'])->doCliente()->tag('Cliente: cobranças')
                 ->resumo('Cobranças do cliente', 'Boletos, links e PIX gerados para as OS e compras.')
                 ->consulta(Comuns::paginacaoConsulta())
-                ->lista(Cobrancas::schema()),
+                ->lista(Cobrancas::schemaDoCliente()),
         ];
     }
 
@@ -275,6 +275,7 @@ final class AreaDoCliente extends Modulo
 
         $duracao = 600;
         $desafio = $this->ctx->tokens->emitirTemporario(self::CAPTCHA, 0, $duracao, ['h' => $this->hashDoCaptcha($resposta)]);
+        $this->registrarCaptcha($desafio['token'], $desafio['expira_em']);
 
         return Resposta::dados(['imagem' => 'data:image/png;base64,' . base64_encode($png), 'desafio' => $desafio['token'], 'expires_in' => $duracao]);
     }
@@ -283,6 +284,9 @@ final class AreaDoCliente extends Modulo
     {
         $dados = $this->ctx->corpo();
         $claims = $this->ctx->tokens->validarTemporario($dados['captcha_desafio'], self::CAPTCHA, 'O captcha expirou. Peça outro em GET /cliente/auth/captcha.', 'captcha_expirado');
+        // Como no painel (Mine::cadastrar), um captcha vale uma tentativa:
+        // é consumido antes de conferir a resposta, então errar também gasta.
+        $this->consumirCaptcha($claims);
         if (! hash_equals((string) ($claims->h ?? ''), $this->hashDoCaptcha($dados['captcha_resposta']))) {
             throw HttpErro::validacao(['captcha_resposta' => 'Os caracteres não conferem com a imagem.']);
         }
@@ -293,6 +297,34 @@ final class AreaDoCliente extends Modulo
         $this->enviarBoasVindas($cliente);
 
         return Resposta::criado(Cliente::de($cliente), $this->ctx->url('cliente/conta'));
+    }
+
+    /**
+     * Guarda o jti do captcha emitido. O token é assinado e carrega o hash da
+     * resposta, mas sozinho não impede o reuso: a tabela api_captchas diz se
+     * ele já foi gasto.
+     */
+    private function registrarCaptcha(string $token, int $expira): void
+    {
+        $agora = date('Y-m-d H:i:s');
+        $this->db->where('expira_em <', $agora)->delete('api_captchas');
+
+        $claims = $this->ctx->tokens->validarTemporario($token, self::CAPTCHA, 'Captcha inválido.', 'captcha_expirado');
+        $this->db->insert('api_captchas', ['jti' => (string) $claims->jti, 'expira_em' => date('Y-m-d H:i:s', $expira), 'usado_em' => null]);
+    }
+
+    /** Marca o captcha como usado; o UPDATE condicional é atômico (duas chamadas iguais: só uma passa). */
+    private function consumirCaptcha(object $claims): void
+    {
+        $this->db->set('usado_em', date('Y-m-d H:i:s'))
+            ->where('jti', (string) ($claims->jti ?? ''))
+            ->where('usado_em', null)
+            ->where('expira_em >=', date('Y-m-d H:i:s'))
+            ->update('api_captchas');
+
+        if ($this->db->affected_rows() !== 1) {
+            throw HttpErro::regraDeNegocio('Este captcha já foi usado. Peça outro em GET /cliente/auth/captcha.', 'captcha_usado');
+        }
     }
 
     public function recuperarSenha(): Resposta
@@ -478,7 +510,7 @@ final class AreaDoCliente extends Modulo
         $venda = $this->compraDoCliente();
         $modelo = $this->ctx->modelo('Vendas_model');
 
-        return Resposta::dados(Venda::de($venda, [
+        return Resposta::dados(Venda::doCliente($venda, [
             'totais' => $modelo->totais($venda),
             'editavel' => false,
             'produtos' => $modelo->getProdutos((int) $venda->idVendas),
@@ -501,7 +533,7 @@ final class AreaDoCliente extends Modulo
         return $this->listarPelaConsulta(
             fn () => $this->db->select('cobrancas.*, clientes.nomeCliente')->from('cobrancas')->join('clientes', 'clientes.idClientes = cobrancas.clientes_id', 'left')->where('cobrancas.clientes_id', $id),
             'cobrancas.idCobranca',
-            [$serializador, 'de'],
+            [$serializador, 'doCliente'],
         );
     }
 
@@ -560,14 +592,12 @@ final class AreaDoCliente extends Modulo
         $id = (int) $os->idOs;
         $modelo = $this->ctx->modelo('Os_model');
 
-        return OrdemDeServico::de($os, [
+        return OrdemDeServico::doCliente($os, [
             'totais' => $modelo->totais($os),
             'editavel' => false,
             'produtos' => $modelo->getProdutos($id),
             'servicos' => $modelo->getServicos($id),
             'anexos' => $modelo->getAnexos($id),
-            'anotacoes' => [],
-            'historico' => $modelo->getHistorico($id),
             'cobranca_id' => null,
         ], $this->ctx->url('cliente/os/' . $id));
     }
