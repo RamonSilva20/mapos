@@ -104,9 +104,11 @@ class Mapos_model extends CI_Model
         $this->db->limit(15);
         $data['clientes'] = $this->db->get('clientes')->result();
 
-        // buscando os
-        $this->db->like('idOs', $termo);
-        $this->db->or_like('descricaoProduto', $termo);
+        // buscando os (com o nome, a etapa e a cor do status, do JOIN com os_status)
+        $this->db->select('os.*, ' . OS_STATUS_CAMPOS);
+        osStatusJuntar($this->db);
+        $this->db->like('os.idOs', $termo);
+        $this->db->or_like('os.descricaoProduto', $termo);
         $this->db->limit(15);
         $data['os'] = $this->db->get('os')->result();
 

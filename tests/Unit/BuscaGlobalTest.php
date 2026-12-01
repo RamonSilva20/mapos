@@ -108,7 +108,7 @@ final class BuscaGlobalTest extends MaposTestCase
 
         $this->assertStringContainsString('OS #1', $html);
         $this->assertStringContainsString('Notebook Dell', $html);
-        $this->assertMatchesRegularExpression('#<span[^>]*>\s*Aberto\s*</span>#', $html, 'O pill mostra o nome do status da OS.');
+        $this->assertMatchesRegularExpression('#<span class="[^"]*bg-success-soft[^"]*">(?:<span[^>]*></span>)?Aberto</span>#', $html, 'O pill mostra o nome do status da OS, na cor dele.');
         $this->assertStringNotContainsString('Sem status', $html);
     }
 
