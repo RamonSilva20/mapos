@@ -6,6 +6,13 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.3.3] - 2026-12-01
+
+Prepara a 5.x para a chegada da v6. Sem migration e sem variável nova no `.env`.
+
+### Fixed
+- Atualização pelo painel: uma versão principal nova (5.x → 6.x) não é mais aplicada como uma atualização comum. A v6 remove a API v1, então a tela avisa, mostra o guia de migração e só atualiza com a confirmação de quem leu. Atualizações dentro da 5.x seguem como antes.
+
 ## [5.3.2] - 2026-11-16
 
 URL base da API nas configurações e links sem sublinhado. Sem migration e sem variável nova no `.env`. Na primeira vez depois de atualizar, recarregue o painel com Ctrl+F5.
