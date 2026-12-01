@@ -1,5 +1,21 @@
 <?php
 
+// A tela usa os helpers de URL do CodeIgniter, que o harness não carrega
+// (mesmos de LoginViewTest).
+if (! function_exists('base_url')) {
+    function base_url($uri = '')
+    {
+        return 'http://mapos.test/' . ltrim((string) $uri, '/');
+    }
+}
+
+if (! function_exists('site_url')) {
+    function site_url($uri = '')
+    {
+        return 'http://mapos.test/index.php/' . ltrim((string) $uri, '/');
+    }
+}
+
 require_once APPPATH . 'libraries/Github_updater.php';
 
 /**
@@ -436,6 +452,108 @@ final class AtualizadorTest extends MaposTestCase
         (new Github_updater(['raiz' => $this->raiz, 'usuario' => 'dono', 'repositorio' => 'mapos', 'versao_atual' => '1.0.0', 'prereleases' => false, 'ignorados' => []]))->requisitar('http://github.com/x');
     }
 
+    public function testVersaoPrincipalNovaSoAtualizaComConfirmacao(): void
+    {
+        $this->publicar([$this->release('v5.0.0', $this->zipDaRelease())]);
+        $atualizador = $this->atualizador('4.55.1');
+        $release = $atualizador->ultimaRelease();
+
+        $this->assertTrue($atualizador->temAtualizacao($release));
+        $this->assertTrue($atualizador->mudaVersaoPrincipal($release));
+        $this->assertSame('https://github.com/dono/mapos/blob/v5.0.0/docs/migracao-4x-para-5.md', $atualizador->guiaDaVersaoPrincipal($release));
+
+        try {
+            $atualizador->atualizar('v5.0.0');
+            $this->fail('Sem confirmar, a versão principal nova não é aplicada.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('nova versão principal', $e->getMessage());
+        }
+        $this->assertSame("<?php // antigo\n", file_get_contents($this->raiz . '/index.php'), 'Nada foi trocado.');
+        $this->assertSame([], array_filter($this->chamadas, static fn (string $url): bool => str_ends_with($url, '-release.zip')), 'Nem baixou o zip.');
+
+        $this->assertSame('5.0.0', $this->atualizador('4.55.1')->atualizar('v5.0.0', true)['versao']);
+    }
+
+    public function testMesmaVersaoPrincipalNaoPedeConfirmacao(): void
+    {
+        $this->publicar([$this->release('v4.56.0', $this->zipDaRelease())]);
+        $atualizador = $this->atualizador('4.55.1');
+
+        $this->assertFalse($atualizador->mudaVersaoPrincipal($atualizador->ultimaRelease()));
+        $this->assertFalse($atualizador->mudaVersaoPrincipal(null));
+        $this->assertSame(6, Github_updater::versaoPrincipal('v6.0.0-beta.1'));
+        $this->assertSame(5, Github_updater::versaoPrincipal('5.3.2'));
+    }
+
+    public function testBetaDaVersaoPrincipalNovaSoComPreReleasesEConfirmacao(): void
+    {
+        $zip = $this->zipDaRelease();
+        $this->publicar([$this->release('v5.0.0-beta.1', $zip, ['prerelease' => true]), $this->release('v4.56.0', $zip)]);
+
+        $this->assertSame('v4.56.0', $this->atualizador('4.55.1')->ultimaRelease()['tag'], 'Sem UPDATER_PRERELEASES a beta nem aparece.');
+
+        $comBetas = $this->atualizador('4.55.1', true);
+        $this->assertTrue($comBetas->mudaVersaoPrincipal($comBetas->ultimaRelease()));
+        $this->expectException(RuntimeException::class);
+        $comBetas->atualizar('v5.0.0-beta.1');
+    }
+
+    private function renderizarTela(array $dados): string
+    {
+        $contexto = new class() {
+            public object $security;
+
+            public function __construct()
+            {
+                $this->security = new class() {
+                    public function get_csrf_token_name()
+                    {
+                        return 'MAPOS_CSRF_TOKEN';
+                    }
+
+                    public function get_csrf_hash()
+                    {
+                        return 'hash';
+                    }
+                };
+            }
+        };
+        $render = function (array $__dados) {
+            extract($__dados);
+            ob_start();
+            try {
+                include APPPATH . 'views/mapos/atualizacao.php';
+            } finally {
+                $html = (string) ob_get_clean();
+            }
+
+            return $html;
+        };
+
+        return Closure::bind($render, $contexto, $contexto::class)($dados + [
+            'versao_atual' => '5.3.2',
+            'tem_atualizacao' => true,
+            'problemas' => [],
+            'erro' => null,
+            'versao_principal' => false,
+            'guia_versao_principal' => null,
+        ]);
+    }
+
+    public function testTelaDeVersaoPrincipalNovaMostraOGuiaEPedeConfirmacao(): void
+    {
+        $release = ['tag' => 'v6.0.0-beta.1', 'versao' => '6.0.0-beta.1', 'nome' => 'v6', 'notas' => 'API v2', 'prerelease' => true, 'publicada_em' => '2026-12-10T10:00:00Z'];
+        $html = $this->renderizarTela(['release' => $release, 'versao_principal' => true, 'guia_versao_principal' => 'https://github.com/dono/mapos/blob/v6.0.0-beta.1/docs/migracao-5x-para-6.md']);
+
+        $this->assertStringContainsString('Nova versão principal', $html);
+        $this->assertStringContainsString('href="https://github.com/dono/mapos/blob/v6.0.0-beta.1/docs/migracao-5x-para-6.md"', $html);
+        $this->assertMatchesRegularExpression('/<input[^>]*name="confirmar_versao_principal"[^>]*>/', $html);
+        $this->assertMatchesRegularExpression('/<input[^>]*name="confirmar_versao_principal"[^>]*form="form-atualizar-mapos"|<input[^>]*form="form-atualizar-mapos"[^>]*name="confirmar_versao_principal"/', $html, 'A caixa vai junto no POST do formulário escondido.');
+
+        $mesmaPrincipal = $this->renderizarTela(['release' => ['versao' => '5.4.0', 'tag' => 'v5.4.0'] + $release]);
+        $this->assertStringNotContainsString('confirmar_versao_principal', $mesmaPrincipal);
+    }
+
     public function testTelaEControllerUsamAReleaseNaoOBranch(): void
     {
         $biblioteca = (string) file_get_contents(APPPATH . 'libraries/Github_updater.php');
@@ -445,7 +563,7 @@ final class AtualizadorTest extends MaposTestCase
         $this->assertStringNotContainsString('current_commit', (string) file_get_contents(APPPATH . 'config/github_updater.php'));
 
         $controller = (string) file_get_contents(APPPATH . 'controllers/Mapos.php');
-        $this->assertStringContainsString("github_updater->atualizar((string) \$this->input->post('versao'))", $controller);
+        $this->assertStringContainsString("github_updater->atualizar((string) \$this->input->post('versao'), \$this->input->post('confirmar_versao_principal') === '1')", $controller);
 
         $tela = (string) file_get_contents(APPPATH . 'views/mapos/atualizacao.php');
         $this->assertStringContainsString("e(mb_strimwidth(\$notas", $tela, 'O changelog sai escapado.');

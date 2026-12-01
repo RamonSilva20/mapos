@@ -910,6 +910,8 @@ class Mapos extends MY_Controller
         $this->data['versao_atual'] = $this->github_updater->versaoAtual();
         $this->data['release'] = $release;
         $this->data['tem_atualizacao'] = $this->github_updater->temAtualizacao($release);
+        $this->data['versao_principal'] = $this->github_updater->mudaVersaoPrincipal($release);
+        $this->data['guia_versao_principal'] = $this->data['versao_principal'] ? $this->github_updater->guiaDaVersaoPrincipal($release) : null;
         $this->data['problemas'] = $this->github_updater->problemasDoAmbiente();
         $this->data['erro'] = $erro;
         $this->data['view'] = 'mapos/atualizacao';
@@ -937,7 +939,7 @@ class Mapos extends MY_Controller
         $this->load->library('github_updater');
 
         try {
-            $resultado = $this->github_updater->atualizar((string) $this->input->post('versao'));
+            $resultado = $this->github_updater->atualizar((string) $this->input->post('versao'), $this->input->post('confirmar_versao_principal') === '1');
             log_info('Atualizou o Map-OS para a versão ' . $resultado['versao'] . '.');
             $this->session->set_flashdata('success', 'Map-OS atualizado para a versão ' . $resultado['versao'] . '. Agora clique em "Atualizar banco de dados" para aplicar as mudanças das tabelas.');
 
