@@ -73,7 +73,7 @@ jobs:
       # composer.lock, que é a resolução que passou pelos testes.
       #
       # --no-dev porque nenhuma dependência de desenvolvimento é usada em
-      # runtime (php-cs-fixer, var-dumper, faker, phpunit e phpstan). Elas
+      # runtime (php-cs-fixer, faker, phpunit e phpstan). Elas
       # entravam no zip de quem instala, somando dezenas de MB sem uso.
       - name: Install dependencies
         run: |

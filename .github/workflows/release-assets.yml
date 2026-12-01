@@ -53,8 +53,8 @@ jobs:
           extensions: gd, mbstring
 
       # composer install, e não composer update: usa o composer.lock da tag, a
-      # resolução que passou pelos testes. --no-dev deixa de fora php-cs-fixer,
-      # var-dumper e faker, que não são usados em runtime.
+      # resolução que passou pelos testes. --no-dev deixa de fora php-cs-fixer e
+      # faker, que não são usados em runtime.
       - name: Install dependencies
         run: |
           composer install --optimize-autoloader --no-dev --no-interaction --no-progress
