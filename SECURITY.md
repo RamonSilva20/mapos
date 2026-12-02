@@ -4,15 +4,16 @@ O Map-OS é usado por empresas para gerenciar ordens de serviço, dados de clien
 
 ## Versões suportadas
 
-Correções de segurança são publicadas na `master` (5.x) e, até 30/04/2027, também no branch `4.x`. A versão em Laravel ainda está em desenvolvimento e não tem data de lançamento.
+Correções de segurança são publicadas na `master` (6.x) e, enquanto durar o suporte de cada linha (tabela abaixo), também nos branches `5.x` e `4.x`. A versão em Laravel ainda está em desenvolvimento e não tem data de lançamento.
 
 | Versão | Branch | Situação | Suporte |
 | --- | --- | --- | --- |
 | Map-OS em Laravel | — | Em desenvolvimento | Sem data de lançamento |
-| 5.x (atual) | `master` | Ativa: novidades e correções | Suporte ativo até a versão em Laravel sair; segurança por mais 12 meses depois |
+| 6.x (atual) | `master` | Ativa: novidades e correções | Suporte ativo até a versão em Laravel sair; segurança por mais 12 meses depois |
+| 5.x | `5.x` | Manutenção: correções e segurança | Correções por 3 meses depois da 6.0.0; segurança por 12 meses depois da 6.0.0 |
 | 4.x | `4.x` | Só segurança | Até 30/04/2027 |
 
-Dentro de cada linha, só a última release recebe a correção: quem está numa versão anterior (na 4.x, abaixo da 4.55.5) deve atualizar seguindo as instruções de [Atualização](README.md#atualização-v5-em-diante) do README, ou migrar da 4.x pelo [guia de migração](docs/migracao-4x-para-5.md).
+Dentro de cada linha, só a última release recebe a correção: quem está numa versão anterior (na 5.x, abaixo da última release da série; na 4.x, abaixo da 4.55.5) deve atualizar seguindo as instruções de [Atualização](README.md#atualização-v5-em-diante) do README. Para sair da 5.x e ir para a v6, use o [guia de migração da 5.x para a v6](docs/migracao-5x-para-6.md); para sair da 4.x, o [guia de migração para a v5](docs/migracao-4x-para-5.md).
 
 ## Como reportar uma vulnerabilidade
 
