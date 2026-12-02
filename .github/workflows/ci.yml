@@ -17,7 +17,7 @@ jobs:
     name: Lint (php -l)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # A versão do PHP segue o composer.json. Se subir o requisito mínimo em
       # um PR, este número tem que subir junto, senão o composer install falha
@@ -75,7 +75,7 @@ jobs:
     name: Lint (php-cs-fixer)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -91,7 +91,7 @@ jobs:
     name: Análise estática (PHPStan)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -108,7 +108,7 @@ jobs:
     name: Dependências (composer audit)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -135,7 +135,7 @@ jobs:
       run:
         working-directory: .
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verifica se a suíte está presente
         id: guard
@@ -173,7 +173,7 @@ jobs:
       run:
         working-directory: .
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verifica se o projeto npm está presente
         id: guard
