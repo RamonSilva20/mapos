@@ -162,57 +162,38 @@ jobs:
   css:
     name: Build de CSS
     runs-on: ubuntu-latest
-    # O Tailwind v4 (#2832) ainda não existe na v5, então não há o que construir.
-    # Este job faz o build e falha se o CSS commitado estiver desatualizado; a
-    # guarda abaixo o mantém verde até o package.json existir.
-    #
-    # A condição fica em um step, e não no if do job: hashFiles não pode ser
-    # avaliado no contexto de job. E o checkout vem antes da guarda, porque
-    # hashFiles só enxerga arquivos que já estão no disco.
     defaults:
       run:
         working-directory: .
     steps:
       - uses: actions/checkout@v7
 
-      - name: Verifica se o projeto npm está presente
-        id: guard
-        run: |
-          if [ -f package.json ]; then
-            echo "pulando=0" >> "$GITHUB_OUTPUT"
-          else
-            echo "O package.json ainda não está na branch (chega com o #2832)."
-            echo "pulando=1" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/setup-node@v7
-        if: ${{ steps.guard.outputs.pulando != '1' }}
         with:
           node-version: '22'
-          # cache: npm exige package-lock.json. Sem o manifest, o setup-node
-          # falha com "Dependencies lock file is not found", que é como este
-          # job quebrava antes de a guarda existir.
-          cache: ${{ steps.guard.outputs.pulando != '1' && 'npm' || '' }}
+          cache: npm
 
       - run: npm ci
-        if: ${{ steps.guard.outputs.pulando != '1' }}
 
       # Alertas altos nas dependências de build (#2930). Só o build usa o npm,
       # mas um alerta novo precisa aparecer no CI em vez de ficar escondido.
       - name: npm audit
-        if: ${{ steps.guard.outputs.pulando != '1' }}
         run: npm audit --audit-level=high
 
       - name: npm run build
-        if: ${{ steps.guard.outputs.pulando != '1' }}
         run: npm run build
 
-      - name: Verifica se o CSS compilado foi commitado
-        if: ${{ steps.guard.outputs.pulando != '1' }}
+      # O build gera arquivos commitados além do CSS: assets/vendor (JS, fontes,
+      # sprite e versions.json), assets/img (stickers e ícones do PWA) e o CSS
+      # do instalador. Olhar só os .css deixava passar uma atualização de
+      # biblioteca (Chart.js, FullCalendar, Lucide, fontes) com o vendor velho.
+      # O --porcelain mostra também os arquivos novos, ainda não rastreados.
+      - name: Verifica se o build commitado está em dia
         run: |
-          if [ -n "$(git status --porcelain -- '*.css')" ]; then
-            echo "::error::O CSS compilado está desatualizado. Rode 'npm run build' e commite o resultado."
-            git status --porcelain -- '*.css'
+          if [ -n "$(git status --porcelain -- assets install)" ]; then
+            echo "::error::O build commitado está desatualizado. Rode 'npm ci && npm run build' e commite o resultado: assets/dist, assets/vendor, assets/img e install/assets/css."
+            git status --porcelain -- assets install
+            git --no-pager diff --stat -- assets install
             git --no-pager diff -- '*.css' | head -100
             exit 1
           fi
