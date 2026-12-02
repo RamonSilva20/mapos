@@ -21,7 +21,7 @@
         "friendsofphp/php-cs-fixer": "^3.95.30",
         "fakerphp/faker": "^1.24.1",
         "phpstan/phpstan": "^2.3.5",
-        "phpunit/phpunit": "^12.5.43",
+        "phpunit/phpunit": "^13.4.8",
         "filp/whoops": "^2.19.3"
     },
     "scripts": {
