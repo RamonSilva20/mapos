@@ -10,7 +10,7 @@
         "mk-j/php_xlsxwriter": "^0.39",
         "mpdf/qrcode": "^1.2.2",
         "phpoffice/phpword": "^1.4",
-        "piggly/php-pix": "^2.0.2",
+        "piggly/php-pix": "^3.0.0",
         "vlucas/phpdotenv": "^5.8.0",
         "codephix/asaas-sdk": "^2.0.12",
         "ezyang/htmlpurifier": "^4.19.1",
