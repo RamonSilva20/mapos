@@ -6,7 +6,11 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-API reescrita do zero (a v2, em `/api/v2`, com documentação navegável em `/api/docs`) e status da OS configuráveis (Configurações > Status da OS). **A API v1 foi removida** (quebra de compatibilidade, por isso v6): apps e integrações precisam migrar antes de atualizar o servidor. Siga o [guia 5.x → v6](docs/migracao-5x-para-6.md). Tem duas migrations (`create_api_sessoes` e `create_os_status`, esta troca `os.status` por `os.status_id`: quem lê o banco direto precisa ajustar) e uma variável nova opcional no `.env` (`API_SESSION_MAX_LIFETIME`).
+## [6.0.0-rc.1] - 2026-12-01
+
+**Pré-release** da v6: só aparece no atualizador do painel com `UPDATER_PRERELEASES=true`, e a versão estável vem depois dos testes. Quem está na 5.x deve atualizar antes para a **5.3.3**, que traz a trava de versão principal no atualizador. A mudança que quebra compatibilidade é a **API v1 removida**: apps e integrações precisam migrar para a v2 antes de atualizar o servidor. Siga o [guia 5.x → v6](docs/migracao-5x-para-6.md).
+
+API reescrita do zero (a v2, em `/api/v2`, com documentação navegável em `/api/docs`) e status da OS configuráveis (Configurações > Status da OS). Tem duas migrations (`create_api_sessoes` e `create_os_status`, esta troca `os.status` por `os.status_id`: quem lê o banco direto precisa ajustar) e uma variável nova opcional no `.env` (`API_SESSION_MAX_LIFETIME`).
 
 ### Added
 - Configurações > Status da OS: cadastrar, renomear, colorir, ordenar e desativar os status da OS, escolher o status de uma OS nova e o **status ao faturar** (pedido da enquete). Faturar para um status fora da etapa faturada, como "Finalizado", mantém a OS fechada e mostra a marca "Faturada". As mudanças vão para a Auditoria.
@@ -23,9 +27,12 @@ API reescrita do zero (a v2, em `/api/v2`, com documentação navegável em `/ap
 - Configurações › API: a URL base passa a ser `/api/v2`, com link para a documentação; validade do access token de 5 minutos a 1 hora (padrão 15 minutos) e as durações da sessão.
 - Requisições da API não abrem sessão nem gravam cookie.
 - Excluir a fatura de uma OS a devolve ao status de antes do Faturar, se ninguém mudou o status depois (na v5, ia sempre para "Finalizado").
+- Dependências atualizadas: `piggly/php-pix` 3.0, `mercadopago/dx-php` 3.16.1, `vlucas/phpdotenv` 5.8.1 e `mk-j/php_xlsxwriter` 0.39.
+- README, `SECURITY.md` e `CONTRIBUTING.md`: seção de atualização da 5.x para a v6, tabela de suporte com a 6.x no `master` e a 5.x no branch `5.x`, e PRs contra `master` (v6) ou `5.x` (correções da série 5).
 
 ### Removed
 - API v1 (`/api/v1`), `REST_Controller`, `Authorization_Token`, `Refresh_token` e as colunas `token_versao`.
+- Código e arquivos sem uso da v5: as bibliotecas JS Alpine.js, Flatpickr, IMask, SweetAlert2 e Tom Select (nenhuma tela as usava), a biblioteca `Sqltoci`, os helpers `codegen`, `dd` e `security`, as páginas de erro e os arquivos de idioma e de configuração do CodeIgniter sem uso, métodos de models e helpers sem chamadas, e imagens e documentos soltos. Quem tem código próprio usando algum deles precisa trazê-lo de volta.
 
 ### Fixed
 - Atualização pelo painel: uma versão principal nova (5.x → 6.x) não é mais aplicada como uma atualização comum. A tela avisa, mostra o guia de migração e só atualiza com a confirmação de quem leu (`confirmar_versao_principal` na API).
