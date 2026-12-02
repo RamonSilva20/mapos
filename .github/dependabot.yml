@@ -72,36 +72,39 @@ updates:
           - '!phpunit/phpunit'
           - '!fakerphp/faker'
 
-  # npm fica comentado de propósito.
+  # Dependências do npm (package.json e package-lock.json, versões exatas). Só o
+  # build usa: ele gera assets/dist e assets/vendor, que são commitados. Dois
+  # grupos, para a semana trazer no máximo dois PRs: as ferramentas de build
+  # (Tailwind, svgo, lightningcss, resvg) e as bibliotecas de navegador que o
+  # scripts/build-vendor.mjs copia para assets/vendor (Chart.js, FullCalendar,
+  # Lucide, Scalar e as fontes). Major entra no grupo: tailwindcss com
+  # @tailwindcss/cli, e fullcalendar com @fullcalendar/core, sobem juntos.
   #
-  # Não existe package.json na v5 ainda; ele chega com o Tailwind v4 (#2832).
-  # Enquanto não houver manifest, o Dependabot reporta erro no ecosystem npm a
-  # cada rodada. Descomentar este bloco junto com o #2832.
+  # Os grupos valem só para atualização de versão. Atualização de segurança
+  # (dependabot_security_updates) continua vindo em PR própria, por pacote.
   #
-  # Sem entry no npm, os PRs de segurança do npm param de chegar. Isso importa
-  # porque o histórico mostra 28 alertas de dependência já tratados neste
-  # repositório (oito high, vinte medium), dos quais parte era de jquery — que
-  # é justamente npm. dependabot_security_updates está enabled, mas ele só
-  # abre PR para ecosystem que tenha entry aqui.
-  #
-  # - package-ecosystem: 'npm'
-  #   directory: '/'
-  #   schedule:
-  #     interval: 'weekly'
-  #     day: 'monday'
-  #     time: '06:00'
-  #     timezone: 'America/Sao_Paulo'
-  #   open-pull-requests-limit: 5
-  #   labels:
-  #     - 'dependencies'
-  #   commit-message:
-  #     prefix: 'build'
-  #   groups:
-  #     tailwind:
-  #       patterns:
-  #         - 'tailwindcss'
-  #         - '@tailwindcss/*'
-  #     chart:
-  #       patterns:
-  #         - 'chart.js'
-  #         - 'fullcalendar*'
+  # O Dependabot não roda "npm run build": o PR dele muda só o package.json e o
+  # package-lock.json, então assets/dist e assets/vendor ficam velhos. No job
+  # "Build de CSS" do ci.yml, o passo "Verifica se o CSS compilado foi
+  # commitado" falha quando o build muda algum .css; ele não olha assets/vendor
+  # (JS, fontes, sprite), então PR de biblioteca passa verde com o vendor velho.
+  # Em todo PR do npm, antes do merge: na branch dele, "npm ci && npm run build"
+  # e commitar o que mudar (assets/dist, assets/vendor, install/assets/css).
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '06:00'
+      timezone: 'America/Sao_Paulo'
+    open-pull-requests-limit: 5
+    labels:
+      - 'dependencies'
+      - 'build'
+    commit-message:
+      prefix: 'build'
+    groups:
+      build-tools:
+        dependency-type: 'development'
+      vendor-libs:
+        dependency-type: 'production'
