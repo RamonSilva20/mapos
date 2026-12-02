@@ -16,8 +16,8 @@ $config['github_repo'] = 'mapos';
 
 /**
  * Inclui pré-releases (alpha, beta, rc) na busca da versão mais nova. Por
- * padrão só as releases estáveis; quem testa a v5 liga com UPDATER_PRERELEASES=true
- * no .env. O atualizador usa a última release com tag, nunca um branch (#2871).
+ * padrão só as releases estáveis; quem testa uma pré-release (como a 6.0.0-rc.1)
+ * liga com UPDATER_PRERELEASES=true no .env. O atualizador usa a última release com tag, nunca um branch (#2871).
  */
 $config['github_prereleases'] = filter_var($_ENV['UPDATER_PRERELEASES'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
