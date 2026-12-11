@@ -249,6 +249,33 @@ final class UsuariosPermissoesTest extends MaposTestCase
         $this->assertSame(['Bruno'], array_column($model->listar([], 1, 1), 'nome'));
     }
 
+    public function testNotificacoesSoBuscamUsuariosAtivos(): void
+    {
+        $this->banco();
+        $model = $this->usuarios();
+
+        $this->assertSame(['Admin', 'Bruno', 'Davi'], array_column($model->getAtivos(), 'nome'));
+        $this->assertSame('Bruno', $model->getAtivoById(2)->nome);
+        $this->assertNull($model->getAtivoById(3), 'Usuário inativo não é destinatário.');
+        $this->assertNull($model->getAtivoById(999), 'Usuário inexistente não é destinatário.');
+    }
+
+    public function testDestinatariosDeNotificacaoSaoValidosUnicosETrimados(): void
+    {
+        $this->assertSame(
+            ['ativo@example.com', 'outro@example.com'],
+            emailsDestinatarios([
+                ' ativo@example.com ',
+                '',
+                '   ',
+                'email-invalido',
+                null,
+                'ATIVO@example.com',
+                'outro@example.com',
+            ])
+        );
+    }
+
     public function testReferenciasImpedemAExclusao(): void
     {
         $this->banco();

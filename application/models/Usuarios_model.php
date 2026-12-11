@@ -140,6 +140,26 @@ class Usuarios_model extends CI_Model
         return $this->db->get('usuarios')->row();
     }
 
+    /** Usuários ativos elegíveis para receber notificações. */
+    public function getAtivos(): array
+    {
+        $this->db->select(self::CAMPOS_PUBLICOS);
+        $this->db->where('usuarios.situacao', 1);
+
+        return $this->db->get('usuarios')->result();
+    }
+
+    /** Usuário ativo pelo id, ou null quando foi desativado. */
+    public function getAtivoById(int $id): ?object
+    {
+        $this->db->select(self::CAMPOS_PUBLICOS);
+        $this->db->where('usuarios.idUsuarios', $id);
+        $this->db->where('usuarios.situacao', 1);
+        $this->db->limit(1);
+
+        return $this->db->get('usuarios')->row();
+    }
+
     public function getAll()
     {
         $this->db->select(self::CAMPOS_PUBLICOS);

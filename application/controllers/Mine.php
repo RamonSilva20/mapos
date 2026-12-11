@@ -490,7 +490,7 @@ class Mine extends CI_Controller
                     // Histórico de status da OS (#2842); sem usuário = aberta pelo cliente.
                     $this->os_model->registrarStatus((int) $idOs, null, 'Aberto', null);
 
-                    $remetentes = array_map(static fn ($usuario) => $usuario->email, $this->usuarios_model->getAll());
+                    $remetentes = array_map(static fn ($usuario) => $usuario->email, $this->usuarios_model->getAtivos());
                     $remetentes[] = (string) $this->session->userdata('email');
 
                     $this->enviarOsPorEmail($idOs, $remetentes, 'Nova Ordem de Serviço #' . $idOs . ' - Criada pelo Cliente');
@@ -1003,7 +1003,7 @@ class Mine extends CI_Controller
         $this->load->model('mapos_model');
         $this->load->model('os_model');
         $dados['result'] = $this->os_model->getById($idOs);
-        if (! isset($dados['result']->email)) {
+        if (! isset($dados['result']->email) || ! filter_var(trim((string) $dados['result']->email), FILTER_VALIDATE_EMAIL)) {
             return false;
         }
 
@@ -1012,7 +1012,7 @@ class Mine extends CI_Controller
         $dados['emitente'] = $this->mapos_model->getEmitente();
 
         $emitente = $dados['emitente'];
-        if (! isset($emitente)) {
+        if (! isset($emitente->email) || ! filter_var(trim((string) $emitente->email), FILTER_VALIDATE_EMAIL)) {
             return false;
         }
 
@@ -1020,10 +1020,10 @@ class Mine extends CI_Controller
 
         $this->load->model('email_model');
 
-        $remetentes = array_unique(array_filter($remetentes));
+        $remetentes = emailsDestinatarios($remetentes);
         foreach ($remetentes as $remetente) {
             $headers = [
-                'From' => $emitente->email,
+                'From' => trim((string) $emitente->email),
                 'Subject' => $assunto,
                 'Return-Path' => '',
             ];
@@ -1091,20 +1091,37 @@ class Mine extends CI_Controller
         $emitente = $dados['emitente'];
         $assunto = 'Novo Cliente Cadastrado no Sistema';
 
-        if ($emitente == null) {
+        if (! isset($emitente->email) || ! filter_var(trim((string) $emitente->email), FILTER_VALIDATE_EMAIL)) {
             return;
         }
 
-        foreach ($this->usuarios_model->getAll() as $usuario) {
+        $clientes = $dados['cliente'];
+        if (! isset($clientes->email) || ! filter_var(trim((string) $clientes->email), FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+
+        $usuariosAtivos = $this->usuarios_model->getAtivos();
+        $destinatarios = emailsDestinatarios(array_map(
+            static fn ($usuario) => $usuario->email,
+            $usuariosAtivos
+        ));
+        $destinatariosUnicos = array_fill_keys(array_map('mb_strtolower', $destinatarios), true);
+        foreach ($usuariosAtivos as $usuario) {
+            $destinatario = trim((string) $usuario->email);
+            if (! isset($destinatariosUnicos[mb_strtolower($destinatario)])) {
+                continue;
+            }
+            unset($destinatariosUnicos[mb_strtolower($destinatario)]);
+
             $dados['usuario'] = $usuario;
             $html = $this->load->view('os/emails/clientenovonotifica', $dados, true);
             $headers = [
-                'From' => "\"$emitente->nome\" <$emitente->email>",
+                'From' => "\"$emitente->nome\" <" . trim((string) $emitente->email) . '>',
                 'Subject' => $assunto,
                 'Return-Path' => '',
             ];
             $email = [
-                'to' => $usuario->email,
+                'to' => $destinatario,
                 'message' => $html,
                 'status' => 'pending',
                 'date' => date('Y-m-d H:i:s'),

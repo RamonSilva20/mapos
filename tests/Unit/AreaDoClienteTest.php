@@ -131,6 +131,93 @@ final class AreaDoClienteTest extends MaposTestCase
         $this->assertSame('pix@loja.com', $this->invokeMethod($mine, 'formatarChave', ['pix@loja.com']));
     }
 
+    public function testNovoClienteNotificaSomenteUsuariosAtivosComEmailsValidosEUnicos(): void
+    {
+        $fila = [];
+        $cliente = (object) ['email' => 'cliente@example.com'];
+        $emitente = (object) ['nome' => 'Assistência', 'email' => 'contato@example.com'];
+
+        $controller = new class() extends Mine {
+            public $load;
+
+            public $mapos_model;
+
+            public $clientes_model;
+
+            public $usuarios_model;
+
+            public $email_model;
+
+            public function __construct()
+            {
+            }
+        };
+        $controller->mapos_model = new class($emitente) {
+            public function __construct(private object $emitente)
+            {
+            }
+
+            public function getEmitente(): object
+            {
+                return $this->emitente;
+            }
+        };
+        $controller->clientes_model = new class($cliente) {
+            public function __construct(private object $cliente)
+            {
+            }
+
+            public function getById($id): object
+            {
+                return $this->cliente;
+            }
+        };
+        $controller->usuarios_model = new class() {
+            public function getAtivos(): array
+            {
+                return [
+                    (object) ['nome' => 'Administrador ativo', 'email' => 'admin@example.com'],
+                    (object) ['nome' => 'Técnico ativo', 'email' => 'tecnico@example.com'],
+                    (object) ['nome' => 'Técnico duplicado', 'email' => 'TECNICO@example.com'],
+                    (object) ['nome' => 'Sem e-mail', 'email' => ''],
+                    (object) ['nome' => 'E-mail inválido', 'email' => 'invalido'],
+                ];
+            }
+        };
+        $controller->email_model = new class($fila) {
+            public function __construct(private array &$fila)
+            {
+            }
+
+            public function add($tabela, $dados): bool
+            {
+                $this->fila[] = [$tabela, $dados];
+
+                return true;
+            }
+        };
+        $controller->load = new class($controller) {
+            public function __construct(private object $controller)
+            {
+            }
+
+            public function model($nome): void
+            {
+            }
+
+            public function view($nome, $dados, $retornar): string
+            {
+                return '<p>Notificação</p>';
+            }
+        };
+
+        $this->invokeMethod($controller, 'enviarEmailTecnicoNotificaClienteNovo', [10]);
+
+        $destinatarios = array_column(array_column($fila, 1), 'to');
+        $this->assertSame(['admin@example.com', 'tecnico@example.com'], $destinatarios);
+        $this->assertNotContains('inativo@example.com', $destinatarios);
+    }
+
     // --- Views ----------------------------------------------------------
 
     /**

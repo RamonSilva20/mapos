@@ -24,6 +24,38 @@ if (! function_exists('apiHabilitada')) {
     }
 }
 
+if (! function_exists('emailsDestinatarios')) {
+    /**
+     * Normaliza destinatários antes de adicionar emails à fila: remove espaços,
+     * descarta valores vazios ou inválidos e elimina duplicados sem distinguir
+     * maiúsculas de minúsculas.
+     *
+     * @param  array<mixed>  $destinatarios
+     * @return list<string>
+     */
+    function emailsDestinatarios(array $destinatarios): array
+    {
+        $validos = [];
+        foreach ($destinatarios as $destinatario) {
+            if (! is_string($destinatario)) {
+                continue;
+            }
+
+            $email = trim($destinatario);
+            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                continue;
+            }
+
+            $chave = mb_strtolower($email);
+            if (! isset($validos[$chave])) {
+                $validos[$chave] = $email;
+            }
+        }
+
+        return array_values($validos);
+    }
+}
+
 if (! function_exists('senhaConfere')) {
     /**
      * Confere a senha em tempo parecido com e sem conta: sem hash (e-mail
