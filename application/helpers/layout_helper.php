@@ -107,6 +107,7 @@ if (! function_exists('layoutMenu')) {
                     ['label' => 'Emitente', 'url' => 'mapos/emitente', 'rota' => ['Mapos', 'emitente'], 'ativo' => ['Mapos/emitente']],
                     ['label' => 'Permissões', 'url' => 'permissoes', 'rota' => ['Permissoes', 'index'], 'ativo' => ['Permissoes']],
                     ['label' => 'Auditoria', 'url' => 'auditoria', 'rota' => ['Auditoria', 'index'], 'ativo' => ['Auditoria']],
+                    ['label' => 'Checklists', 'url' => 'checklists/modelos', 'rota' => ['Checklists', 'modelos'], 'ativo' => ['Checklists/modelos', 'Checklists/adicionarModelo', 'Checklists/editarModelo', 'Checklists/categorias']],
                     ['label' => 'E-mails', 'url' => 'mapos/emails', 'rota' => ['Mapos', 'emails'], 'ativo' => ['Mapos/emails']],
                     ['label' => 'Backup', 'url' => 'mapos/backup', 'rota' => ['Mapos', 'backup'], 'ativo' => ['Mapos/backup']],
                 ],

@@ -372,6 +372,15 @@ class OsController extends REST_Controller
             }
         }
 
+        $this->load->model('checklists_model');
+        $bloqueioDoHistorico = $this->checklists_model->bloqueioDeExclusaoDeOs([$id]);
+        if ($bloqueioDoHistorico !== null) {
+            $this->response([
+                'status' => false,
+                'message' => $bloqueioDoHistorico,
+            ], REST_Controller::HTTP_BAD_REQUEST);
+        }
+
         if (isset($os->idCobranca) != null) {
             if ($os->status == 'canceled') {
                 $this->os_model->delete('cobrancas', 'os_id', $id);
@@ -381,6 +390,14 @@ class OsController extends REST_Controller
                     'message' => 'Existe uma cobrança associada a esta OS, deve cancelar e/ou excluir a cobrança primeiro!',
                 ], REST_Controller::HTTP_BAD_REQUEST);
             }
+        }
+
+        $erroDosRascunhos = $this->checklists_model->removerRascunhosDasOs([$id]);
+        if ($erroDosRascunhos !== null) {
+            $this->response([
+                'status' => false,
+                'message' => $erroDosRascunhos,
+            ], REST_Controller::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         $osStockRefund = $this->os_model->getById($id);

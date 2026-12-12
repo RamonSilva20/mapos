@@ -11,6 +11,7 @@
  * @var list<object> $anotacoes
  */
 $idOs = (int) $os->idOs;
+$mostrarChecklists = ! empty($pode['checklists']) || (isset($this->permission) && $this->permission->checkPermission($this->session->userdata('permissao'), 'vChecklist'));
 $url = static fn (string $nome) => site_url('os/visualizar/' . $idOs) . ($nome === 'resumo' ? '' : listagemQuery(['aba' => $nome]));
 ?>
 <?= component('tabs', [
@@ -22,5 +23,6 @@ $url = static fn (string $nome) => site_url('os/visualizar/' . $idOs) . ($nome =
         ['label' => 'Anexos', 'url' => $url('anexos'), 'active' => $aba === 'anexos', 'icon' => 'paperclip', 'count' => count($anexos)],
         ['label' => 'Anotações', 'short' => 'Notas', 'url' => $url('anotacoes'), 'active' => $aba === 'anotacoes', 'icon' => 'pencil', 'count' => count($anotacoes)],
         ['label' => 'Histórico', 'url' => $url('historico'), 'active' => $aba === 'historico', 'icon' => 'history'],
+        ...(! empty($pode['checklists']) ? [['label' => 'Checklists', 'url' => site_url('checklists/daOs/' . $idOs), 'active' => false, 'icon' => 'file-text']] : []),
     ],
 ]) ?>

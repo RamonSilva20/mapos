@@ -399,6 +399,7 @@ class Os extends MY_Controller
                 'cobrar' => $this->permite('aCobranca') && ! $cobrancas && $totais['total'] > 0,
                 'ver_cobranca' => $this->permite('vCobranca'),
                 'ver_cliente' => $this->permite('vCliente'),
+                'checklists' => $this->permite('vChecklist'),
             ],
         ];
     }
@@ -717,6 +718,13 @@ class Os extends MY_Controller
             }
         }
 
+        $this->load->model('checklists_model');
+        $bloqueioDoHistorico = $this->checklists_model->bloqueioDeExclusaoDeOs([$id]);
+        if ($bloqueioDoHistorico !== null) {
+            $this->session->set_flashdata('error', $bloqueioDoHistorico);
+            redirect($listagem);
+        }
+
         if (isset($os->idCobranca) != null) {
             if ($os->status == 'canceled') {
                 $this->os_model->delete('cobrancas', 'os_id', $id);
@@ -730,6 +738,12 @@ class Os extends MY_Controller
         if ((int) $osStockRefund->faturado === 1
             && $this->os_model->faturaBaixada($id, isset($osStockRefund->lancamento) ? (int) $osStockRefund->lancamento : null)) {
             $this->session->set_flashdata('error', 'A fatura desta OS já tem pagamento baixado: estorne o recebimento antes de excluir a OS.');
+            redirect($listagem);
+        }
+
+        $erroDosRascunhos = $this->checklists_model->removerRascunhosDasOs([$id]);
+        if ($erroDosRascunhos !== null) {
+            $this->session->set_flashdata('error', $erroDosRascunhos);
             redirect($listagem);
         }
 

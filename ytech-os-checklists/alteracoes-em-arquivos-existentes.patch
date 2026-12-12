@@ -1,0 +1,200 @@
+--- a/application/config/permissions_map.php
++++ b/application/config/permissions_map.php
+@@ -84,6 +84,25 @@
+         'autoCompleteClienteFornecedor' => ['vLancamento', 'aLancamento', 'eLancamento'],
+     ],
+ 
++    'Checklists' => [
++        'index' => 'cChecklist',
++        'modelos' => 'cChecklist',
++        'adicionarModelo' => 'cChecklist',
++        'editarModelo' => 'cChecklist',
++        'excluirModelo' => 'cChecklist',
++        'categorias' => 'cChecklist',
++        'alternarCategoria' => 'cChecklist',
++        'daOs' => ['todas' => ['vChecklist', 'vOs']],
++        'iniciar' => ['todas' => ['aChecklist', 'vOs']],
++        'preencher' => ['todas' => ['eChecklist', 'vOs']],
++        'visualizar' => ['todas' => ['vChecklist', 'vOs']],
++        'imprimir' => ['todas' => ['vChecklist', 'vOs']],
++        'pdf' => ['todas' => ['vChecklist', 'vOs']],
++        'foto' => ['todas' => ['vChecklist', 'vOs']],
++        'enviarFoto' => ['todas' => ['eChecklist', 'vOs']],
++        'excluirFoto' => ['todas' => ['eChecklist', 'vOs']],
++        'excluir' => ['todas' => ['dChecklist', 'vOs']],
++    ],
+     'Garantias' => [
+         'index' => 'vGarantia',
+         'gerenciar' => 'vGarantia',
+--- a/application/helpers/usuarios_helper.php
++++ b/application/helpers/usuarios_helper.php
+@@ -33,6 +33,7 @@
+         'Venda' => 'Vendas',
+         'Garantia' => 'Termos de garantia',
+         'Arquivo' => 'Arquivos',
++        'Checklist' => 'Checklists técnicos',
+         'Lancamento' => 'Lançamentos financeiros',
+         'Cobranca' => 'Cobranças',
+     ]);
+@@ -62,6 +63,7 @@
+         'cEmail' => ['Fila de e-mails', 'Ver e limpar a fila de envio.'],
+         'cAuditoria' => ['Auditoria', 'Ver o registro das ações dos usuários.'],
+         'cBackup' => ['Backup', 'Baixar a cópia do banco de dados.'],
++        'cChecklist' => ['Modelos de checklist', 'Criar e alterar modelos e categorias de checklist técnico.'],
+     ]);
+ }
+ 
+--- a/application/helpers/layout_helper.php
++++ b/application/helpers/layout_helper.php
+@@ -107,6 +107,7 @@
+                     ['label' => 'Emitente', 'url' => 'mapos/emitente', 'rota' => ['Mapos', 'emitente'], 'ativo' => ['Mapos/emitente']],
+                     ['label' => 'Permissões', 'url' => 'permissoes', 'rota' => ['Permissoes', 'index'], 'ativo' => ['Permissoes']],
+                     ['label' => 'Auditoria', 'url' => 'auditoria', 'rota' => ['Auditoria', 'index'], 'ativo' => ['Auditoria']],
++                    ['label' => 'Checklists', 'url' => 'checklists/modelos', 'rota' => ['Checklists', 'modelos'], 'ativo' => ['Checklists/modelos', 'Checklists/adicionarModelo', 'Checklists/editarModelo', 'Checklists/categorias']],
+                     ['label' => 'E-mails', 'url' => 'mapos/emails', 'rota' => ['Mapos', 'emails'], 'ativo' => ['Mapos/emails']],
+                     ['label' => 'Backup', 'url' => 'mapos/backup', 'rota' => ['Mapos', 'backup'], 'ativo' => ['Mapos/backup']],
+                 ],
+--- a/application/views/os/partes/abas.php
++++ b/application/views/os/partes/abas.php
+@@ -11,6 +11,8 @@
+  * @var list<object> $anotacoes
+  */
+ $idOs = (int) $os->idOs;
++// Checklists técnicos (Ytech-OS): tela própria, com o histórico de entrada, diagnóstico e saída.
++$mostrarChecklists = $this->permission->checkPermission($this->session->userdata('permissao'), 'vChecklist');
+ $url = static fn (string $nome) => site_url('os/visualizar/' . $idOs) . ($nome === 'resumo' ? '' : listagemQuery(['aba' => $nome]));
+ ?>
+ <?= component('tabs', [
+@@ -22,5 +24,6 @@
+         ['label' => 'Anexos', 'url' => $url('anexos'), 'active' => $aba === 'anexos', 'icon' => 'paperclip', 'count' => count($anexos)],
+         ['label' => 'Anotações', 'short' => 'Notas', 'url' => $url('anotacoes'), 'active' => $aba === 'anotacoes', 'icon' => 'pencil', 'count' => count($anotacoes)],
+         ['label' => 'Histórico', 'url' => $url('historico'), 'active' => $aba === 'historico', 'icon' => 'history'],
++        ...($mostrarChecklists ? [['label' => 'Checklists', 'url' => site_url('checklists/daOs/' . $idOs), 'active' => false, 'icon' => 'file-text']] : []),
+     ],
+ ]) ?>
+--- a/application/config/form_validation.php
++++ b/application/config/form_validation.php
+@@ -314,6 +314,28 @@
+             'rules' => 'trim|max_length[2000]',
+         ],
+     ],
++    'checklist_modelo' => [
++        [
++            'field' => 'nomeModelo',
++            'label' => 'Nome do modelo',
++            'rules' => 'required|trim|max_length[255]',
++        ],
++        [
++            'field' => 'etapa',
++            'label' => 'Etapa',
++            'rules' => 'required|in_list[qualquer,entrada,diagnostico,saida]',
++        ],
++        [
++            'field' => 'categoria',
++            'label' => 'Categoria',
++            'rules' => 'trim|max_length[255]',
++        ],
++        [
++            'field' => 'descricao',
++            'label' => 'Descrição',
++            'rules' => 'trim|max_length[1000]',
++        ],
++    ],
+     'garantias' => [
+         [
+             'field' => 'dataGarantia',
+--- a/docs/migracao-4x-para-5.md
++++ b/docs/migracao-4x-para-5.md
+@@ -290,3 +290,8 @@
+ | O 2FA de um usuário deixou de abrir | A `APP_ENCRYPTION_KEY` foi trocada. Redefina o 2FA do usuário em Usuários → editar. |
+ 
+ Dúvidas e problemas: [Discussions](https://github.com/RamonSilva20/mapos/discussions) ou contato@mapos.com.br. Falhas de segurança **não** vão em issue pública: veja o [SECURITY.md](../SECURITY.md).
++
++## Ytech-OS: checklists técnicos
++
++As migrations `20261209100000_create_checklists.php` e `20261209110000_add_checklist_fotos.php` criam `checklist_categorias`, `checklist_models`, `checklist_items`, `os_checklist` e `os_checklist_respostas` (ou ajusta as tabelas de checklist do banco antigo, se já existirem, sem apagar dados) e libera as permissões `vChecklist`, `aChecklist`, `eChecklist`, `dChecklist` e `cChecklist` ao grupo Administrador. Os demais grupos precisam receber as permissões em **Configurações > Permissões**. As fotos ficam em `STORAGE_PATH/checklists/` (a pasta precisa ser gravável pelo PHP e precisa entrar no backup). Atenção: a chave de `os_checklist.idOs` é `RESTRICT`, então uma OS (ou o cliente dela) com checklist **concluído** não pode ser excluída; cancele a OS. Há rotas novas em `checklists/*` e uma aba "Checklists" na tela da OS.
++
+--- a/application/controllers/Os.php
++++ b/application/controllers/Os.php
+@@ -717,6 +717,14 @@
+             }
+         }
+ 
++        // Ytech-OS: checklists concluídos são histórico da OS e impedem a exclusão (os_checklist.idOs é RESTRICT).
++        $this->load->model('checklists_model');
++        $bloqueioDoHistorico = $this->checklists_model->bloqueioDeExclusaoDeOs([$id]);
++        if ($bloqueioDoHistorico !== null) {
++            $this->session->set_flashdata('error', $bloqueioDoHistorico);
++            redirect($listagem);
++        }
++
+         if (isset($os->idCobranca) != null) {
+             if ($os->status == 'canceled') {
+                 $this->os_model->delete('cobrancas', 'os_id', $id);
+@@ -733,6 +741,13 @@
+             redirect($listagem);
+         }
+ 
++        // Ytech-OS: rascunhos de checklist (e as fotos deles) saem junto com a OS; já não há mais verificação que possa interromper a exclusão.
++        $erroDosRascunhos = $this->checklists_model->removerRascunhosDasOs([$id]);
++        if ($erroDosRascunhos !== null) {
++            $this->session->set_flashdata('error', $erroDosRascunhos);
++            redirect($listagem);
++        }
++
+         //Verifica para poder fazer a devolução do produto para o estoque caso OS seja excluida.
+         if (strtolower($osStockRefund->status) != 'cancelado') {
+             $this->devolucaoEstoque($id);
+--- a/application/controllers/api/v1/OsController.php
++++ b/application/controllers/api/v1/OsController.php
+@@ -372,6 +372,16 @@
+             }
+         }
+ 
++        // Ytech-OS: checklists concluídos são histórico da OS e impedem a exclusão (os_checklist.idOs é RESTRICT).
++        $this->load->model('checklists_model');
++        $bloqueioDoHistorico = $this->checklists_model->bloqueioDeExclusaoDeOs([$id]);
++        if ($bloqueioDoHistorico !== null) {
++            $this->response([
++                'status' => false,
++                'message' => $bloqueioDoHistorico,
++            ], REST_Controller::HTTP_BAD_REQUEST);
++        }
++
+         if (isset($os->idCobranca) != null) {
+             if ($os->status == 'canceled') {
+                 $this->os_model->delete('cobrancas', 'os_id', $id);
+@@ -383,6 +393,15 @@
+             }
+         }
+ 
++        // Rascunhos de checklist (e as fotos deles) saem junto com a OS.
++        $erroDosRascunhos = $this->checklists_model->removerRascunhosDasOs([$id]);
++        if ($erroDosRascunhos !== null) {
++            $this->response([
++                'status' => false,
++                'message' => $erroDosRascunhos,
++            ], REST_Controller::HTTP_INTERNAL_SERVER_ERROR);
++        }
++
+         $osStockRefund = $this->os_model->getById($id);
+         //Verifica para poder fazer a devolução do produto para o estoque caso OS seja excluida.
+         if (strtolower($osStockRefund->status) != 'cancelado') {
+--- a/application/controllers/Clientes.php
++++ b/application/controllers/Clientes.php
+@@ -275,6 +275,15 @@
+ 
+         $os = $this->clientes_model->getAllOsByClient($id);
+         if ($os != null) {
++            // Ytech-OS: excluir o cliente apaga as OS dele; checklists concluídos são histórico e impedem isso.
++            $this->load->model('checklists_model');
++            $idsDasOs = array_map(static fn ($o) => (int) $o->idOs, $os);
++            $bloqueioDoHistorico = $this->checklists_model->bloqueioDeExclusaoDeOs($idsDasOs) ?? $this->checklists_model->removerRascunhosDasOs($idsDasOs);
++            if ($bloqueioDoHistorico !== null) {
++                $this->session->set_flashdata('error', 'Não foi possível excluir o cliente. ' . $bloqueioDoHistorico);
++                redirect(site_url('clientes/gerenciar/'));
++            }
++
+             $this->clientes_model->removeClientOs($os);
+         }
+ 

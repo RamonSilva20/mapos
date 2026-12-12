@@ -314,6 +314,28 @@ $config = [
             'rules' => 'trim|max_length[2000]',
         ],
     ],
+    'checklist_modelo' => [
+        [
+            'field' => 'nomeModelo',
+            'label' => 'Nome do modelo',
+            'rules' => 'required|trim|max_length[255]',
+        ],
+        [
+            'field' => 'etapa',
+            'label' => 'Etapa',
+            'rules' => 'required|in_list[qualquer,entrada,diagnostico,saida,nao_informada]',
+        ],
+        [
+            'field' => 'categoria',
+            'label' => 'Categoria',
+            'rules' => 'trim|max_length[255]',
+        ],
+        [
+            'field' => 'descricao',
+            'label' => 'Descrição',
+            'rules' => 'trim|max_length[1000]',
+        ],
+    ],
     'garantias' => [
         [
             'field' => 'dataGarantia',

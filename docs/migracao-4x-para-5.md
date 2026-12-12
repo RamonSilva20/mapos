@@ -290,3 +290,9 @@ Depois do rollback do banco, volte também os arquivos da 4.x, o `.env` anterior
 | O 2FA de um usuário deixou de abrir | A `APP_ENCRYPTION_KEY` foi trocada. Redefina o 2FA do usuário em Usuários → editar. |
 
 Dúvidas e problemas: [Discussions](https://github.com/RamonSilva20/mapos/discussions) ou contato@mapos.com.br. Falhas de segurança **não** vão em issue pública: veja o [SECURITY.md](../SECURITY.md).
+
+## Ytech-OS: checklists técnicos
+
+As migrations `20261209100000_create_checklists.php` e `20261209110000_add_checklist_fotos.php` criam `checklist_categorias`, `checklist_models`, `checklist_items`, `os_checklist`, `os_checklist_respostas` e `os_checklist_anexos` (ou adaptam as tabelas antigas sem apagar dados) e liberam as permissões `vChecklist`, `aChecklist`, `eChecklist`, `dChecklist` e `cChecklist` ao grupo Administrador. Os demais grupos precisam receber as permissões em **Configurações > Permissões**. As fotos ficam em `STORAGE_PATH/checklists/` e precisam entrar no backup.
+
+A chave de `os_checklist.idOs` é `RESTRICT`: uma OS ou cliente com checklist concluído não pode ser excluído; cancele a OS. Rascunhos são removidos junto com a OS, inclusive os arquivos das fotos. A migration `20261212160000_add_observacao_cliente_checklist.php` corrige bancos onde `20261209110000_add_checklist_fotos.php` já estava registrada, mas a coluna `os_checklist_respostas.observacaoCliente` não foi criada. Rode `php index.php tools migrate` normalmente; a correção é idempotente e preserva os dados.

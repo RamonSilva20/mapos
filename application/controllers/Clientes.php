@@ -275,6 +275,14 @@ class Clientes extends MY_Controller
 
         $os = $this->clientes_model->getAllOsByClient($id);
         if ($os != null) {
+            $this->load->model('checklists_model');
+            $idsDasOs = array_map(static fn ($o) => (int) $o->idOs, $os);
+            $bloqueioDoHistorico = $this->checklists_model->bloqueioDeExclusaoDeOs($idsDasOs) ?? $this->checklists_model->removerRascunhosDasOs($idsDasOs);
+            if ($bloqueioDoHistorico !== null) {
+                $this->session->set_flashdata('error', 'Não foi possível excluir o cliente. ' . $bloqueioDoHistorico);
+                redirect(site_url('clientes/gerenciar/'));
+            }
+
             $this->clientes_model->removeClientOs($os);
         }
 
