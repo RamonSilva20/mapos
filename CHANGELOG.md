@@ -6,6 +6,8 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.3.4] - 2026-12-15
+
 Prepara a 5.x para a chegada da v6. Sem migration e sem variável nova no `.env`.
 
 ### Changed
@@ -14,6 +16,7 @@ Prepara a 5.x para a chegada da v6. Sem migration e sem variável nova no `.env`
 
 ### Fixed
 - Atualização para a v6: os arquivos que a nova versão removeu (controllers e bibliotecas da API v1 e outros) ficavam no servidor, porque o atualizador só grava arquivos. Agora, quando a release traz a lista `arquivos-removidos.txt`, eles são movidos para `application/cache/atualizacao/removidos-*`, sem apagar e sem tocar no `.env`, nos uploads e no `assets/img`.
+- Dependências: `guzzlehttp/guzzle` 7.18.0, `guzzlehttp/psr7` 2.13.7 e `guzzlehttp/promises` 2.6.2, por advisories de segurança.
 
 ## [5.3.3] - 2026-12-01
 
