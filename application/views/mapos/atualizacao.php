@@ -9,6 +9,8 @@
  * @var bool        $tem_atualizacao
  * @var bool        $versao_principal       A release é de uma versão principal nova (5.x → 6.x)
  * @var string|null $guia_versao_principal  Guia de migração entre elas
+ * @var bool        $exige_confirmacao      Pede a confirmação "li o guia" (5.x → 6.x: só se a API v1 foi usada)
+ * @var string|null $ultimo_uso_api         Último uso da API v1 (Y-m-d H:i:s), se houve
  * @var list<string> $problemas       Requisitos que faltam no servidor
  * @var string|null $erro
  */
@@ -48,19 +50,29 @@ $notas = $release !== null ? trim($release['notas']) : '';
 
             <?php if ($versao_principal) { ?>
                 <div class="mt-4 flex flex-col gap-3">
-                    <?= component('alert', [
-                        'variant' => 'warning',
-                        'title' => 'Nova versão principal',
-                        'message' => 'A ' . $release['versao'] . ' muda o sistema de forma incompatível com a ' . $versao_atual . ' (por exemplo, apps e integrações que usam a API antiga param de funcionar). Leia o guia de migração e teste numa cópia antes de atualizar.',
-                    ]) ?>
+                    <?php if ($exige_confirmacao) { ?>
+                        <?= component('alert', [
+                            'variant' => 'warning',
+                            'title' => 'Nova versão principal',
+                            'message' => 'A ' . $release['versao'] . ' muda o sistema de forma incompatível com a ' . $versao_atual . ($ultimo_uso_api !== null ? ': a API v1 foi usada em ' . dataBr(substr($ultimo_uso_api, 0, 10)) . ' e deixa de existir, então apps e integrações que a usam param de funcionar.' : ' (por exemplo, apps e integrações que usam a API antiga param de funcionar).') . ' Leia o guia de migração e teste numa cópia antes de atualizar.',
+                        ]) ?>
+                    <?php } else { ?>
+                        <?= component('alert', [
+                            'variant' => 'info',
+                            'title' => 'Nova versão principal',
+                            'message' => 'A ' . $release['versao'] . ' remove a API v1, que não foi usada nos últimos ' . Github_updater::DIAS_USO_API_ANTIGA . ' dias neste sistema. Depois de atualizar, clique em "Atualizar banco de dados". Veja o guia de migração para o que mudou.',
+                        ]) ?>
+                    <?php } ?>
                     <?= component('button', ['label' => 'Ler o guia de migração', 'variant' => 'link', 'icon' => 'external-link', 'href' => (string) $guia_versao_principal, 'attrs' => ['target' => '_blank', 'rel' => 'noopener']]) ?>
-                    <?= component('checkbox', [
-                        'name' => 'confirmar_versao_principal',
-                        'id' => 'confirmar-versao-principal',
-                        'value' => '1',
-                        'label' => 'Li o guia de migração, fiz o backup e quero atualizar para a ' . $release['versao'],
-                        'attrs' => ['form' => 'form-atualizar-mapos'],
-                    ]) ?>
+                    <?php if ($exige_confirmacao) { ?>
+                        <?= component('checkbox', [
+                            'name' => 'confirmar_versao_principal',
+                            'id' => 'confirmar-versao-principal',
+                            'value' => '1',
+                            'label' => 'Li o guia de migração, fiz o backup e quero atualizar para a ' . $release['versao'],
+                            'attrs' => ['form' => 'form-atualizar-mapos'],
+                        ]) ?>
+                    <?php } ?>
                 </div>
             <?php } ?>
 

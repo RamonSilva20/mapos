@@ -23,7 +23,16 @@ if (! defined('BASEPATH')) {
  *  4. antes de sobrescrever, guarda uma cópia dos arquivos que existem e, se
  *     qualquer cópia falhar, devolve tudo ao que era;
  *  5. nunca toca no .env, nos uploads, nos logs, na pasta install/ nem no que
- *     estiver em `ignored_files`.
+ *     estiver em `ignored_files`;
+ *  6. arquivos que a versão nova removeu do projeto (lista `arquivos-removidos.txt`
+ *     do zip) não são apagados: vão para application/cache/atualizacao/removidos-*,
+ *     porque um arquivo antigo esquecido pode continuar respondendo (a API v1
+ *     removida na v6 é o exemplo). Ver removerObsoletos().
+ *
+ * Qual release é oferecida: enquanto houver uma versão mais nova da mesma série
+ * (5.3.2 → 5.3.4), é ela; só com a série em dia a versão principal seguinte
+ * (6.0.0) aparece. Assim quem está na 5.x recebe as correções da 5.x antes de
+ * decidir migrar.
  *
  * O `.sha256` vem da mesma release que o zip: ele protege contra download
  * corrompido ou adulterado no caminho, não contra uma release publicada com um
@@ -58,6 +67,21 @@ class Github_updater
         'ci_sessions/',
     ];
 
+    /** Lista de caminhos removidos desde as versões anteriores, na raiz do zip da release (scripts/arquivos-removidos.php). */
+    public const LISTA_REMOVIDOS = 'arquivos-removidos.txt';
+
+    /**
+     * Caminhos que a limpeza dos arquivos obsoletos não mexe: o README manda
+     * guardar a personalização feita dentro de assets/img (logos trocadas
+     * em cima das originais).
+     */
+    public const PRESERVADOS_NA_LIMPEZA = [
+        'assets/img/',
+    ];
+
+    /** Janela, em dias, em que um uso da API v1 conta como "em uso" para a confirmação 5.x → 6.x. */
+    public const DIAS_USO_API_ANTIGA = 90;
+
     /** Bloco que o MultiPHP Manager do cPanel grava no .htaccess da raiz para fixar a versão do PHP do domínio (#3046). */
     private const BLOCO_PHP_CPANEL = '/^# php -- BEGIN cPanel-generated handler.*?^# php -- END cPanel-generated handler[^\n]*(?:\n|\z)/ms';
 
@@ -80,8 +104,15 @@ class Github_updater
     /** @var callable(string $url, ?string $destino): string */
     private $http;
 
+    /** @var callable(): ?string */
+    private $usoDaApiAntiga;
+
+    private bool $usoConsultado = false;
+
+    private ?string $ultimoUso = null;
+
     /**
-     * @param  array{raiz?: string, usuario?: string, repositorio?: string, versao_atual?: string, prereleases?: bool, ignorados?: list<string>, http?: callable}|null  $opcoes  Para os testes; no framework vem vazio.
+     * @param  array{raiz?: string, usuario?: string, repositorio?: string, versao_atual?: string, prereleases?: bool, ignorados?: list<string>, http?: callable, uso_api_antiga?: callable}|null  $opcoes  Para os testes; no framework vem vazio.
      */
     public function __construct($opcoes = null)
     {
@@ -99,6 +130,7 @@ class Github_updater
         $this->prereleases = (bool) ($opcoes['prereleases'] ?? $this->ci->config->item('github_prereleases'));
         $this->ignorados = $opcoes['ignorados'] ?? (array) ($this->ci->config->item('ignored_files') ?? []);
         $this->http = $opcoes['http'] ?? [$this, 'requisitar'];
+        $this->usoDaApiAntiga = $opcoes['uso_api_antiga'] ?? [$this, 'consultarUsoDaApiAntiga'];
     }
 
     public function versaoAtual(): string
@@ -107,8 +139,10 @@ class Github_updater
     }
 
     /**
-     * Última release publicada (rascunho nunca; pré-release só com
-     * UPDATER_PRERELEASES=true), ou null se não houver nenhuma.
+     * Release a oferecer (rascunho nunca; pré-release só com
+     * UPDATER_PRERELEASES=true), ou null se não houver nenhuma: a mais nova
+     * da série instalada, se houver uma (5.3.2 → 5.3.4), e só com a série em
+     * dia a mais nova de todas (a versão principal seguinte, 6.0.0).
      *
      * @return array{tag: string, versao: string, nome: string, notas: string, prerelease: bool, publicada_em: string, zip_url: string, sha_url: string, digest: ?string}|null
      */
@@ -139,7 +173,11 @@ class Github_updater
 
         // A mais nova pela versão, não pela ordem em que o GitHub listou.
         usort($candidatas, static fn (array $a, array $b): int => version_compare($b[2], $a[2]));
-        [$release, $tag, $versao] = $candidatas[0];
+
+        $principal = self::versaoPrincipal($this->versaoAtual);
+        $daSerie = array_values(array_filter($candidatas, static fn (array $c): bool => self::versaoPrincipal($c[2]) === $principal));
+        $escolhida = $daSerie !== [] && version_compare($daSerie[0][2], $this->versaoAtual, '>') ? $daSerie[0] : $candidatas[0];
+        [$release, $tag, $versao] = $escolhida;
 
         $base = self::GITHUB_URL . $this->usuario . '/' . $this->repositorio . '/releases/download/' . $tag . '/';
         $zip = $this->asset($release, $tag . '-release.zip', $base);
@@ -185,6 +223,71 @@ class Github_updater
         return $release !== null && self::versaoPrincipal($release['versao']) > self::versaoPrincipal($this->versaoAtual);
     }
 
+    /**
+     * Quando a API v1 (que a v6 remove) foi usada pela última vez, dentro de
+     * DIAS_USO_API_ANTIGA dias, no formato Y-m-d H:i:s; null se a API está
+     * desligada ou ninguém a usou nesse período.
+     */
+    public function ultimoUsoDaApiAntiga(): ?string
+    {
+        if (! $this->usoConsultado) {
+            $this->ultimoUso = ($this->usoDaApiAntiga)();
+            $this->usoConsultado = true;
+        }
+
+        return $this->ultimoUso;
+    }
+
+    /**
+     * A atualização para $release pede a confirmação "li o guia"? Só uma
+     * versão principal nova pede, e da 5.x para a 6.x só quem usou a API v1:
+     * sem uso, nada quebra para essa instalação (a v6 só muda a API e o
+     * banco, que o "Atualizar banco" cuida) e a tela mostra apenas o aviso.
+     * Outras trocas de versão principal pedem sempre.
+     */
+    public function exigeConfirmacao(?array $release): bool
+    {
+        if (! $this->mudaVersaoPrincipal($release)) {
+            return false;
+        }
+
+        if (self::versaoPrincipal($this->versaoAtual) === 5 && self::versaoPrincipal($release['versao']) === 6) {
+            return $this->ultimoUsoDaApiAntiga() !== null;
+        }
+
+        return true;
+    }
+
+    /**
+     * Uso da API v1 no banco da 5.x: os refresh tokens emitidos no login
+     * (api_refresh_tokens, que a 5.x não apaga) e as requisições dos últimos
+     * minutos (api_rate_limit).
+     */
+    private function consultarUsoDaApiAntiga(): ?string
+    {
+        if (! function_exists('apiHabilitada') || ! apiHabilitada() || ! isset($this->ci->db)) {
+            return null;
+        }
+
+        $db = $this->ci->db;
+        $ultimo = null;
+
+        if ($db->table_exists('api_refresh_tokens')) {
+            $linha = $db->select_max('criado_em', 'criado')->select_max('usado_em', 'usado')->get('api_refresh_tokens')->row();
+            $ultimo = max((string) ($linha->criado ?? ''), (string) ($linha->usado ?? '')) ?: null;
+        }
+
+        if ($db->table_exists('api_rate_limit') && $db->where('janela >=', intdiv(time(), 60) - 10)->count_all_results('api_rate_limit') > 0) {
+            $ultimo = date('Y-m-d H:i:s');
+        }
+
+        if ($ultimo === null || strtotime($ultimo) < strtotime('-' . self::DIAS_USO_API_ANTIGA . ' days')) {
+            return null;
+        }
+
+        return $ultimo;
+    }
+
     /** Guia de migração entre as versões principais, na tag da release (docs/migracao-5x-para-6.md). */
     public function guiaDaVersaoPrincipal(array $release): string
     {
@@ -222,7 +325,7 @@ class Github_updater
     /**
      * Baixa, confere e aplica a release $tag, que precisa ser a última.
      *
-     * @return array{versao: string, arquivos: int, backup: string}
+     * @return array{versao: string, arquivos: int, backup: string, removidos: int}
      *
      * @throws RuntimeException com a mensagem para mostrar ao admin
      */
@@ -239,7 +342,7 @@ class Github_updater
         if (! $this->temAtualizacao($release)) {
             throw new RuntimeException('O Map-OS já está na versão ' . $this->versaoAtual . '.');
         }
-        if ($this->mudaVersaoPrincipal($release) && ! $confirmouVersaoPrincipal) {
+        if ($this->exigeConfirmacao($release) && ! $confirmouVersaoPrincipal) {
             throw new RuntimeException('A ' . $release['versao'] . ' é uma nova versão principal e muda o sistema de forma incompatível com a ' . $this->versaoAtual . '. Leia o guia de migração e confirme na tela de atualização.');
         }
 
@@ -267,6 +370,13 @@ class Github_updater
 
             $backup = $trabalho . '/backup-' . preg_replace('/[^0-9A-Za-z.\-]/', '_', $this->versaoAtual) . '-' . date('Ymd-His');
             $this->aplicar($extraido, $arquivos, $backup);
+
+            // Melhor esforço: um arquivo velho que não pôde sair não desfaz uma atualização que já valeu.
+            $removidos = 0;
+            if (is_file($extraido . '/' . self::LISTA_REMOVIDOS)) {
+                $removidos = $this->removerObsoletos((string) file_get_contents($extraido . '/' . self::LISTA_REMOVIDOS), $trabalho . '/removidos-' . $this->sufixoDaPasta($release['versao']))['movidos'];
+            }
+
             $this->gravarVersao($release['versao']);
             $this->limparBackupsAntigos($trabalho, $backup);
 
@@ -274,7 +384,7 @@ class Github_updater
                 @opcache_reset();
             }
 
-            return ['versao' => $release['versao'], 'arquivos' => count($arquivos), 'backup' => basename($backup)];
+            return ['versao' => $release['versao'], 'arquivos' => count($arquivos), 'backup' => basename($backup), 'removidos' => $removidos];
         } finally {
             self::apagarPasta($pasta);
             flock($trava, LOCK_UN);
@@ -477,6 +587,101 @@ class Github_updater
             }
 
             throw new RuntimeException('A atualização falhou e os arquivos foram restaurados. ' . $erro->getMessage(), 0, $erro);
+        }
+    }
+
+    /**
+     * Move para $destino os arquivos da lista (um caminho por linha, relativo
+     * à raiz) que a versão nova removeu e que ainda estão no servidor, e tira
+     * as pastas que ficaram vazias. Só mexe em arquivo comum dentro da raiz:
+     * caminho com `..`, link simbólico, pasta que sai da raiz, caminho
+     * protegido (.env, uploads, install/, ignored_files) e assets/img/ ficam
+     * como estão. Arquivo que já não existe é ignorado, então rodar de novo
+     * não faz nada.
+     *
+     * @return array{movidos: int, falhas: int, pasta: string}
+     */
+    public function removerObsoletos(string $lista, string $destino): array
+    {
+        $raiz = realpath($this->raiz);
+        $movidos = 0;
+        $falhas = 0;
+
+        if ($raiz === false) {
+            return ['movidos' => 0, 'falhas' => 0, 'pasta' => $destino];
+        }
+
+        foreach (preg_split('/\r\n|\r|\n/', $lista) ?: [] as $relativo) {
+            $relativo = trim($relativo);
+            if ($relativo === '' || str_starts_with($relativo, '#') || self::caminhoInseguro($relativo) || $this->protegido($relativo) || $this->preservadoNaLimpeza($relativo)) {
+                continue;
+            }
+
+            $alvo = $this->raiz . '/' . $relativo;
+            if (is_link($alvo) || ! is_file($alvo)) {
+                continue;
+            }
+
+            // Uma pasta do caminho que seja link simbólico pode levar para fora do projeto.
+            $pastaReal = realpath(dirname($alvo));
+            if ($pastaReal === false || ! str_starts_with($pastaReal . '/', $raiz . '/')) {
+                continue;
+            }
+
+            $copia = $destino . '/' . $relativo;
+            if ((! is_dir(dirname($copia)) && ! @mkdir(dirname($copia), 0755, true) && ! is_dir(dirname($copia))) || ! @rename($alvo, $copia)) {
+                $falhas++;
+                log_message('error', 'Atualização: não foi possível mover o arquivo obsoleto ' . $relativo . '.');
+
+                continue;
+            }
+
+            $movidos++;
+            $this->removerPastasVazias(dirname($alvo), $raiz);
+        }
+
+        return ['movidos' => $movidos, 'falhas' => $falhas, 'pasta' => $destino];
+    }
+
+    /**
+     * Limpeza com a lista que veio no zip e ficou na raiz (depois de "Atualizar
+     * banco"): cobre quem atualizou com um atualizador que só sobrescreve (5.3.3
+     * e anteriores) ou copiou os arquivos por FTP. Sem a lista, não faz nada.
+     *
+     * @return array{movidos: int, falhas: int, pasta: string}
+     */
+    public function removerObsoletosDaRaiz(): array
+    {
+        $lista = $this->raiz . '/' . self::LISTA_REMOVIDOS;
+        $destino = $this->raiz . '/application/cache/atualizacao/removidos-' . $this->sufixoDaPasta($this->versaoAtual);
+        if (! is_file($lista)) {
+            return ['movidos' => 0, 'falhas' => 0, 'pasta' => $destino];
+        }
+
+        return $this->removerObsoletos((string) file_get_contents($lista), $destino);
+    }
+
+    private function sufixoDaPasta(string $versao): string
+    {
+        return preg_replace('/[^0-9A-Za-z.\-]/', '_', $versao) . '-' . date('Ymd-His');
+    }
+
+    private function preservadoNaLimpeza(string $relativo): bool
+    {
+        foreach (self::PRESERVADOS_NA_LIMPEZA as $prefixo) {
+            if (str_starts_with($relativo, $prefixo)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Remove $pasta e as de cima enquanto estiverem vazias, sem sair da raiz (rmdir recusa a que tem algo). */
+    private function removerPastasVazias(string $pasta, string $raiz): void
+    {
+        while (($real = realpath($pasta)) !== false && $real !== $raiz && str_starts_with($real, $raiz . '/') && @rmdir($real)) {
+            $pasta = dirname($real);
         }
     }
 

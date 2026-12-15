@@ -912,6 +912,8 @@ class Mapos extends MY_Controller
         $this->data['tem_atualizacao'] = $this->github_updater->temAtualizacao($release);
         $this->data['versao_principal'] = $this->github_updater->mudaVersaoPrincipal($release);
         $this->data['guia_versao_principal'] = $this->data['versao_principal'] ? $this->github_updater->guiaDaVersaoPrincipal($release) : null;
+        $this->data['exige_confirmacao'] = $this->github_updater->exigeConfirmacao($release);
+        $this->data['ultimo_uso_api'] = $this->data['versao_principal'] ? $this->github_updater->ultimoUsoDaApiAntiga() : null;
         $this->data['problemas'] = $this->github_updater->problemasDoAmbiente();
         $this->data['erro'] = $erro;
         $this->data['view'] = 'mapos/atualizacao';
