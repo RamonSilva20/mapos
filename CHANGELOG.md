@@ -6,10 +6,17 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [6.0.0-rc.2] - 2026-12-15
+
+**Pré-release** da v6: só aparece no atualizador do painel com `UPDATER_PRERELEASES=true`. Corrige a atualização da 5.x para a v6 e traz dependências com os avisos de segurança resolvidos. Quem está na 5.x deve atualizar antes para a **5.3.4**; siga o [guia 5.x → v6](docs/migracao-5x-para-6.md). Sem migration nova em relação à rc.1 e sem variável nova no `.env`.
+
 ### Fixed
 - Atualização da 5.x para a v6: os arquivos que a v6 removeu (controllers e bibliotecas da API v1, helpers e configs antigos) ficavam no servidor, porque o atualizador só grava arquivos, e a API v1 continuava respondendo por eles. A release agora leva a lista `arquivos-removidos.txt`; o atualizador (e o "Atualizar banco de dados", `tools migrate` e `POST /sistema/banco` para quem atualizou por uma versão antiga ou por FTP) move esses arquivos para `application/cache/atualizacao/removidos-*`, sem apagar, e deixa em paz o `.env`, os uploads e o `assets/img`. `/api/v1` responde sempre `404`.
 - A área do cliente (`/mine`) dava erro 500 entre a troca dos arquivos e o "Atualizar banco de dados": agora responde `503` com a tela "Sistema em atualização", como o painel já fazia.
 - O botão "Atualizar banco de dados" não estoura mais o tempo limite do PHP em bancos com muitas OS (a migration `create_os_status` altera a tabela `os`).
+
+- Dependências: `guzzlehttp/guzzle` 7.18.0, `guzzlehttp/psr7` 2.13.7 e `guzzlehttp/promises` 2.6.2, por advisories de segurança.
+- Build: o FullCalendar fica na 6.1.21 (a 7.x tem outro formato de pacote e quebrava o `npm run build`), e Chart.js 4.6.2, Scalar 1.86.2 e Lucide 1.87.0 entram com os arquivos de `assets/vendor` e `assets/dist` regenerados.
 
 ### Changed
 - Atualizador: enquanto houver uma versão mais nova da série instalada (5.3.2 → 5.3.4), é ela que é oferecida; só com a série em dia a versão principal seguinte (6.0.0) aparece. Quem está na 5.x recebe as correções da 5.x antes de migrar.
