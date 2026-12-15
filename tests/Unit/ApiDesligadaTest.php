@@ -69,6 +69,28 @@ final class ApiDesligadaTest extends MaposTestCase
         $this->assertArrayNotHasKey('api/v1/(.+)', $rotas, 'A v1 saiu na v6.');
     }
 
+    /**
+     * Os controllers da v1 podem ter ficado no servidor (o atualizador de uma
+     * 5.x só sobrescreve arquivos) e o CI os acharia pela pasta: a rota
+     * responde 404 antes disso.
+     */
+    public function testAV1RespondeSempre404MesmoComOsControllersAntigosNoServidor(): void
+    {
+        $_ENV['API_ENABLED'] = 'true';
+        $rotas = $this->rotas();
+
+        $this->assertSame('api_v2/removida', $rotas['api/v1(/.*)?'] ?? null);
+        foreach (['api/v1', 'api/v1/clientes', 'api/v1/UsuariosController/login', 'api/v1/client/ClientOsController/index'] as $uri) {
+            $this->assertSame(1, preg_match('#^api/v1(/.*)?$#', $uri), $uri);
+        }
+        foreach (['api/v10', 'api/v2/os', 'api/docs'] as $uri) {
+            $this->assertSame(0, preg_match('#^api/v1(/.*)?$#', $uri), $uri);
+        }
+
+        $controller = (string) file_get_contents(APPPATH . 'controllers/Api_v2.php');
+        $this->assertMatchesRegularExpression('/function removida\(\)\s*\{\s*show_404\(\);\s*\}/', $controller);
+    }
+
     public function testControllersBarramAntesDeQualquerCoisa(): void
     {
         foreach (['Api_v2', 'Api_docs'] as $controller) {

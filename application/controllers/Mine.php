@@ -28,8 +28,44 @@ class Mine extends CI_Controller
     public function __construct()
     {
         parent::__construct();
+        $this->exigirBancoAtualizado();
         $this->load->model('Conecte_model');
         $this->load->helper(['Security_helper', 'os', 'vendas', 'financeiro', 'clientes', 'conecte']);
+    }
+
+    /**
+     * Banco com migrations pendentes, como logo depois de trocar os arquivos
+     * por uma versão nova e antes do "Atualizar banco": as telas do cliente
+     * leem colunas que ainda não existem. Enquanto houver pendência, nenhuma
+     * rota daqui roda; responde 503 com a tela de manutenção (sem consultar
+     * as tabelas novas), ou JSON para AJAX. O painel tem o mesmo portão em
+     * MY_Controller::exigirBancoAtualizado().
+     */
+    protected function exigirBancoAtualizado(): void
+    {
+        $this->load->helper('manutencao');
+        if (migracoesPendentes($this->db) === []) {
+            return;
+        }
+
+        $this->output->set_status_header(503)->set_header('Retry-After: 300');
+        if ($this->input->is_ajax_request()) {
+            $this->output
+                ->set_content_type('application/json', 'utf-8')
+                ->set_output(json_encode([
+                    'result' => false,
+                    'message' => 'O sistema está em atualização. Tente de novo em alguns minutos.',
+                ]));
+        } else {
+            $this->load->view('conecte/manutencao');
+        }
+        $this->output->_display();
+        $this->encerrar();
+    }
+
+    protected function encerrar()
+    {
+        exit;
     }
 
     public function index()

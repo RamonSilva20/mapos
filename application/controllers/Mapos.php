@@ -860,6 +860,9 @@ class Mapos extends MY_Controller
             return redirect(site_url('mapos/configurar?aba=sistema'));
         }
 
+        // As migrations de uma versão grande (ALTER na tabela os) passam do tempo padrão do PHP.
+        @set_time_limit(0);
+
         $this->load->library('migration');
 
         try {
@@ -876,7 +879,11 @@ class Mapos extends MY_Controller
         if ($resultado === false) {
             $this->session->set_flashdata('error', $this->migration->error_string());
         } else {
-            $this->session->set_flashdata('success', 'Banco de dados atualizado com sucesso!');
+            $this->load->helper('manutencao');
+            $this->load->library('github_updater');
+            $movidos = limparArquivosObsoletos($this->github_updater);
+
+            $this->session->set_flashdata('success', 'Banco de dados atualizado com sucesso!' . ($movidos > 0 ? ' ' . $movidos . ' arquivo(s) de versões antigas foram movidos para application/cache/atualizacao.' : ''));
 
             return redirect(base_url());
         }

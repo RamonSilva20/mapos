@@ -48,6 +48,34 @@ if (! function_exists('migracoesPendentes')) {
     }
 }
 
+if (! function_exists('limparArquivosObsoletos')) {
+    /**
+     * Depois do "Atualizar banco": move para application/cache/atualizacao os
+     * arquivos que a versão nova removeu e que a troca dos arquivos deixou no
+     * servidor (a lista vem no zip da release). Nunca interrompe a atualização
+     * do banco, que já valeu: um erro aqui só vai para o log.
+     *
+     * @param  object  $atualizador  Github_updater
+     * @return int Quantidade de arquivos movidos
+     */
+    function limparArquivosObsoletos(object $atualizador): int
+    {
+        try {
+            $resultado = $atualizador->removerObsoletosDaRaiz();
+        } catch (Throwable $erro) {
+            log_message('error', 'Limpeza dos arquivos obsoletos: ' . $erro->getMessage());
+
+            return 0;
+        }
+
+        if ($resultado['movidos'] > 0) {
+            log_message('info', 'Arquivos obsoletos movidos para ' . $resultado['pasta'] . ': ' . $resultado['movidos'] . '.');
+        }
+
+        return $resultado['movidos'];
+    }
+}
+
 if (! function_exists('envCookiesInseguros')) {
     /**
      * Valores do .env que a 4.x gravava e que enfraquecem a sessão: cookie

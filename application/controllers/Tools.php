@@ -79,6 +79,13 @@ class Tools extends CI_Controller
             show_error($this->migration->error_string());
         } else {
             echo 'Migrations run successfully' . PHP_EOL;
+
+            $this->load->helper('manutencao');
+            $this->load->library('github_updater');
+            $movidos = limparArquivosObsoletos($this->github_updater);
+            if ($movidos > 0) {
+                echo $movidos . ' arquivo(s) de versões antigas movidos para application/cache/atualizacao' . PHP_EOL;
+            }
         }
     }
 

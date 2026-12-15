@@ -6,6 +6,14 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Atualização da 5.x para a v6: os arquivos que a v6 removeu (controllers e bibliotecas da API v1, helpers e configs antigos) ficavam no servidor, porque o atualizador só grava arquivos, e a API v1 continuava respondendo por eles. A release agora leva a lista `arquivos-removidos.txt`; o atualizador (e o "Atualizar banco de dados", `tools migrate` e `POST /sistema/banco` para quem atualizou por uma versão antiga ou por FTP) move esses arquivos para `application/cache/atualizacao/removidos-*`, sem apagar, e deixa em paz o `.env`, os uploads e o `assets/img`. `/api/v1` responde sempre `404`.
+- A área do cliente (`/mine`) dava erro 500 entre a troca dos arquivos e o "Atualizar banco de dados": agora responde `503` com a tela "Sistema em atualização", como o painel já fazia.
+- O botão "Atualizar banco de dados" não estoura mais o tempo limite do PHP em bancos com muitas OS (a migration `create_os_status` altera a tabela `os`).
+
+### Changed
+- Atualizador: enquanto houver uma versão mais nova da série instalada (5.3.2 → 5.3.4), é ela que é oferecida; só com a série em dia a versão principal seguinte (6.0.0) aparece. Quem está na 5.x recebe as correções da 5.x antes de migrar.
+
 ## [6.0.0-rc.1] - 2026-12-01
 
 **Pré-release** da v6: só aparece no atualizador do painel com `UPDATER_PRERELEASES=true`, e a versão estável vem depois dos testes. Quem está na 5.x deve atualizar antes para a **5.3.3**, que traz a trava de versão principal no atualizador. A mudança que quebra compatibilidade é a **API v1 removida**: apps e integrações precisam migrar para a v2 antes de atualizar o servidor. Siga o [guia 5.x → v6](docs/migracao-5x-para-6.md).

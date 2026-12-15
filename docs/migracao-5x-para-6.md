@@ -10,6 +10,8 @@ A v6 traz a API v2 e os status da OS configuráveis (tela nova em Configuraçõe
 
 - **Aplicativo e integrações:** confirme que o app (ou a sua integração) já usa a API v2. Depois da atualização, as chamadas para `/api/v1` respondem `404`. O aplicativo oficial do Map-OS tem versão para a v2.
 - **Backup** do banco e dos arquivos, como em qualquer atualização ([atualizacao.md](atualizacao.md)).
+- **Atualize antes para a última 5.x** (5.3.4 ou mais nova). Pelo painel, o atualizador oferece a série antes da v6. Na 5.3.4 a confirmação de versão principal só aparece se a API v1 foi usada nos últimos 90 dias; sem uso, a atualização segue como uma comum, com o aviso e o link deste guia.
+- **Quem atualiza por FTP ou por uma 5.x mais antiga** copia os arquivos da v6 por cima: os arquivos que a v6 removeu ficam no servidor até o passo 3 (veja "Arquivos antigos").
 
 ## 2. Variáveis do `.env`
 
@@ -34,6 +36,12 @@ Rode a atualização do banco (Configurações → Atualizar → "Atualizar banc
 | --- | --- |
 | `create_api_sessoes` | Cria as sessões da API (`api_sessoes`), os refresh tokens rotativos (`api_tokens_renovacao`, só o hash) e os captchas do cadastro pela API (`api_captchas`, cada um vale uma tentativa). Apaga a tabela `api_refresh_tokens` e as colunas `token_versao` da v1: **quem estava logado no app entra de novo**. |
 | `create_os_status` | Status da OS configuráveis (veja "Status da OS" abaixo): cria a tabela `os_status` com os 9 status da v5 e troca a coluna de texto `os.status` por `os.status_id`. |
+
+### Arquivos antigos
+
+A troca de arquivos só grava, nunca apaga: controllers e bibliotecas da API v1, helpers e configs antigos continuariam no servidor. O zip da v6 leva a lista `arquivos-removidos.txt`, e o **"Atualizar banco de dados"** (e `php index.php tools migrate`, e `POST /api/v2/sistema/banco`) move esses arquivos para `application/cache/atualizacao/removidos-<versão>-<data>`, sem apagar. Não entram o `.env`, os uploads, `install/` nem `assets/img`. Pode ser repetido sem efeito. Quem atualizou pela 5.3.4 já teve essa limpeza na hora da troca. Enquanto a limpeza não rodar, `/api/v1` já responde `404`.
+
+Entre a troca dos arquivos e o banco atualizado, o painel mostra a tela "Banco de dados desatualizado" (com o botão para quem tem a permissão `cSistema`) e a área do cliente mostra "Sistema em atualização" (`503`).
 
 ### Status da OS
 
@@ -94,6 +102,8 @@ Para voltar à 5.x: rode o `down` da `create_os_status` e da `create_api_sessoes
 
 | Sintoma | Causa e solução |
 | --- | --- |
+| A área do cliente mostra "Sistema em atualização" | O banco ainda tem migrations pendentes. Entre no painel e clique em "Atualizar banco de dados". |
+| Há arquivos em `application/cache/atualizacao/removidos-*` | São os arquivos antigos que a v6 removeu, movidos pela limpeza. Podem ser apagados depois de conferir o sistema. |
 | O app ou a integração recebe `404` em `/api/v1` | A API v1 foi removida. Atualize o app para a API v2 (`/api/v2`, documentada em `/api/docs`). |
 | A API responde `404` em tudo, inclusive `/api/docs` | `API_ENABLED` está `false`. |
 | A API responde `503` com `codigo: chave_insegura` | `API_JWT_KEY` vazia, com menos de 32 caracteres ou igual ao `.env.example`. Gere uma em Configurações → API. |
