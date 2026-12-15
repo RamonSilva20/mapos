@@ -393,6 +393,7 @@ final class Administracao extends Modulo
             throw HttpErro::interno(trim(strip_tags($migracao->error_string())) ?: 'A atualização do banco falhou.');
         }
         $this->ctx->auditar('Atualizou o banco de dados.');
+        limparArquivosObsoletos($this->ctx->biblioteca('github_updater'));
 
         return Resposta::dados(['migracoes_pendentes' => count(migracoesPendentes($this->db))]);
     }

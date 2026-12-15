@@ -159,7 +159,26 @@ final class AtualizadorTest extends MaposTestCase
         ]);
 
         $this->assertSame('v4.56.0', $this->atualizador()->ultimaRelease()['tag']);
-        $this->assertSame('v5.0.0-beta.2', $this->atualizador('4.55.1', true)->ultimaRelease()['tag']);
+        $this->assertSame('v4.56.0', $this->atualizador('4.55.1', true)->ultimaRelease()['tag'], 'Com a série ainda por atualizar, a beta da principal seguinte espera.');
+        $this->assertSame('v5.0.0-beta.2', $this->atualizador('4.56.0', true)->ultimaRelease()['tag'], 'Com a série em dia, a beta aparece.');
+    }
+
+    public function testOferecePrimeiroAMaisNovaDaSerieEDepoisAVersaoPrincipalSeguinte(): void
+    {
+        $zip = $this->zipDaRelease();
+        $this->publicar([
+            $this->release('v6.0.0', $zip),
+            $this->release('v5.3.4', $zip),
+            $this->release('v5.3.3', $zip),
+        ]);
+
+        $this->assertSame('v5.3.4', $this->atualizador('5.3.2')->ultimaRelease()['tag'], 'Quem está na 5.x recebe a 5.3.4 antes da 6.0.0.');
+        $this->assertSame('v5.3.4', $this->atualizador('5.3.3')->ultimaRelease()['tag']);
+        $this->assertSame('v6.0.0', $this->atualizador('5.3.4')->ultimaRelease()['tag'], 'Série em dia: a versão principal seguinte.');
+        $this->assertSame('v6.0.0', $this->atualizador('6.0.0-rc.1')->ultimaRelease()['tag']);
+
+        $this->expectExceptionMessage('Essa não é mais a versão mais recente');
+        $this->atualizador('5.3.2')->atualizar('v6.0.0', true);
     }
 
     public function testDevolveNullSemReleasesEErroComRespostaInesperada(): void
@@ -491,11 +510,118 @@ final class AtualizadorTest extends MaposTestCase
         $this->publicar([$this->release('v5.0.0-beta.1', $zip, ['prerelease' => true]), $this->release('v4.56.0', $zip)]);
 
         $this->assertSame('v4.56.0', $this->atualizador('4.55.1')->ultimaRelease()['tag'], 'Sem UPDATER_PRERELEASES a beta nem aparece.');
+        $this->assertFalse($this->atualizador('4.56.0')->temAtualizacao($this->atualizador('4.56.0')->ultimaRelease()));
 
-        $comBetas = $this->atualizador('4.55.1', true);
+        $comBetas = $this->atualizador('4.56.0', true);
         $this->assertTrue($comBetas->mudaVersaoPrincipal($comBetas->ultimaRelease()));
         $this->expectException(RuntimeException::class);
         $comBetas->atualizar('v5.0.0-beta.1');
+    }
+
+    // --- Arquivos que a versão nova removeu --------------------------------
+
+    private function arquivoNaRaiz(string $relativo, string $conteudo = 'antigo'): void
+    {
+        if (! is_dir(dirname($this->raiz . '/' . $relativo))) {
+            mkdir(dirname($this->raiz . '/' . $relativo), 0777, true);
+        }
+        file_put_contents($this->raiz . '/' . $relativo, $conteudo);
+    }
+
+    public function testRemoverObsoletosMoveOsArquivosDaListaEFechaAsPastasVazias(): void
+    {
+        $this->arquivoNaRaiz('application/controllers/api/v1/OsController.php');
+        $this->arquivoNaRaiz('application/controllers/api/v1/client/ClientOsController.php');
+        $this->arquivoNaRaiz('application/controllers/api/index.html');
+        $this->arquivoNaRaiz('application/helpers/api_helper.php');
+
+        $lista = "# comentário\n\napplication/controllers/api/v1/OsController.php\r\napplication/controllers/api/v1/client/ClientOsController.php\napplication/controllers/api/index.html\napplication/helpers/api_helper.php\napplication/helpers/ja_removido.php\n";
+        $destino = $this->raiz . '/application/cache/atualizacao/removidos-teste';
+        $resultado = $this->atualizador('5.3.4')->removerObsoletos($lista, $destino);
+
+        $this->assertSame(4, $resultado['movidos']);
+        $this->assertSame(0, $resultado['falhas']);
+        $this->assertFileDoesNotExist($this->raiz . '/application/controllers/api/v1/OsController.php');
+        $this->assertDirectoryDoesNotExist($this->raiz . '/application/controllers/api', 'A pasta que ficou vazia sai.');
+        $this->assertDirectoryExists($this->raiz . '/application/controllers', 'As pastas com outros arquivos ficam.');
+        $this->assertFileExists($this->raiz . '/application/controllers/Os.php');
+        $this->assertSame('antigo', file_get_contents($destino . '/application/controllers/api/v1/OsController.php'), 'Foi movido, não apagado.');
+
+        $this->assertSame(0, $this->atualizador('5.3.4')->removerObsoletos($lista, $destino)['movidos'], 'Rodar de novo não faz nada.');
+    }
+
+    public function testRemoverObsoletosNaoMexeEmProtegidosNemForaDaRaiz(): void
+    {
+        $this->arquivoNaRaiz('application/.env', 'SEGREDO');
+        $this->arquivoNaRaiz('install/index.php');
+        $this->arquivoNaRaiz('assets/uploads/anexo.png');
+        $this->arquivoNaRaiz('assets/img/logo-mapos.png', 'logo do cliente');
+        $this->arquivoNaRaiz('application/cache/atualizacao/backup/x.php');
+        $fora = sys_get_temp_dir() . '/mapos-fora-' . bin2hex(random_bytes(4));
+        mkdir($fora);
+        file_put_contents($fora . '/segredo.txt', 'fora do projeto');
+        symlink($fora, $this->raiz . '/application/atalho');
+        symlink($fora . '/segredo.txt', $this->raiz . '/application/link.php');
+
+        try {
+            $lista = implode("\n", [
+                'application/.env', 'install/index.php', 'assets/uploads/anexo.png', 'assets/img/logo-mapos.png',
+                'application/cache/atualizacao/backup/x.php', '../mapos-fora/segredo.txt', '/etc/hostname',
+                'application/atalho/segredo.txt', 'application/link.php', 'application/controllers',
+            ]);
+            $resultado = $this->atualizador('5.3.4')->removerObsoletos($lista, $this->raiz . '/application/cache/atualizacao/removidos-teste');
+
+            $this->assertSame(0, $resultado['movidos']);
+            foreach (['application/.env', 'install/index.php', 'assets/uploads/anexo.png', 'assets/img/logo-mapos.png', 'application/cache/atualizacao/backup/x.php', 'application/controllers/Os.php'] as $arquivo) {
+                $this->assertFileExists($this->raiz . '/' . $arquivo, $arquivo);
+            }
+            $this->assertSame('fora do projeto', file_get_contents($fora . '/segredo.txt'), 'Um link simbólico não leva para fora do projeto.');
+            $this->assertTrue(is_link($this->raiz . '/application/link.php'));
+        } finally {
+            unlink($this->raiz . '/application/atalho');
+            unlink($this->raiz . '/application/link.php');
+            Github_updater::apagarPasta($fora);
+        }
+    }
+
+    public function testAtualizarMoveOsObsoletosDaListaDoZip(): void
+    {
+        $this->arquivoNaRaiz('application/controllers/api/v1/OsController.php');
+        $zip = $this->zip([
+            'index.php' => "<?php // novo\n",
+            'application/config/config.php' => "<?php\n\$config['app_version'] = '6.0.0';\n",
+            Github_updater::LISTA_REMOVIDOS => "application/controllers/api/v1/OsController.php\n",
+        ]);
+        $this->publicar([$this->release('v4.56.0', $zip)]);
+
+        $resultado = $this->atualizador()->atualizar('v4.56.0');
+
+        $this->assertSame(1, $resultado['removidos']);
+        $this->assertFileDoesNotExist($this->raiz . '/application/controllers/api/v1/OsController.php');
+        $this->assertFileExists($this->raiz . '/' . Github_updater::LISTA_REMOVIDOS, 'A lista fica na raiz para o "Atualizar banco".');
+        $this->assertCount(1, glob($this->raiz . '/application/cache/atualizacao/removidos-*/application/controllers/api/v1/OsController.php'));
+    }
+
+    public function testAtualizarSemListaNoZipNaoRemoveNada(): void
+    {
+        $this->arquivoNaRaiz('application/controllers/api/v1/OsController.php');
+        $this->publicar([$this->release('v4.56.0', $this->zipDaRelease())]);
+
+        $this->assertSame(0, $this->atualizador()->atualizar('v4.56.0')['removidos']);
+        $this->assertFileExists($this->raiz . '/application/controllers/api/v1/OsController.php');
+    }
+
+    public function testRemoverObsoletosDaRaizUsaAListaQueFicouNoServidor(): void
+    {
+        $atualizador = $this->atualizador('6.0.0');
+        $this->assertSame(0, $atualizador->removerObsoletosDaRaiz()['movidos'], 'Sem a lista, nada acontece.');
+
+        $this->arquivoNaRaiz('application/libraries/REST_Controller.php');
+        $this->arquivoNaRaiz(Github_updater::LISTA_REMOVIDOS, "application/libraries/REST_Controller.php\n");
+
+        $this->assertSame(1, $atualizador->removerObsoletosDaRaiz()['movidos']);
+        $this->assertFileDoesNotExist($this->raiz . '/application/libraries/REST_Controller.php');
+        $this->assertSame(0, $atualizador->removerObsoletosDaRaiz()['movidos']);
     }
 
     private function renderizarTela(array $dados): string

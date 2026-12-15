@@ -93,6 +93,21 @@ jobs:
             exit 1
           fi
 
+      # Lista dos arquivos que existiam em versões anteriores e a release não
+      # tem mais (as tags já vieram no checkout, fetch-depth: 0). Vai no zip: o
+      # atualizador só grava arquivos, e esta lista deixa a v6 mover para
+      # application/cache/atualizacao o que ficou para trás (a API v1, por
+      # exemplo). Ver scripts/arquivos-removidos.php.
+      - name: Lista os arquivos removidos desde as versões anteriores
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          php scripts/arquivos-removidos.php
+          # A 6.0.0 removeu a API v1 e muito mais: lista vazia é falha do script.
+          if printf '%s' "$TAG" | grep -Eq '^v6\.0\.0'; then
+            test -s arquivos-removidos.txt || { echo "::error::arquivos-removidos.txt está vazio."; exit 1; }
+          fi
+
       - name: Create release archive
         run: |
           # O zip vai para quem instala o Map-OS, não para quem develope.

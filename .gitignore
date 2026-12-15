@@ -37,3 +37,5 @@ assets/userImage
 application/storage/
 # Backups e arquivos de trabalho do atualizador pelo painel.
 application/cache/atualizacao/
+# Gerado pelo release.yml e incluído no zip (scripts/arquivos-removidos.php).
+/arquivos-removidos.txt

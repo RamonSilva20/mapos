@@ -19,6 +19,12 @@ class Api_v2 extends CI_Controller
         }
     }
 
+    /** `api/v1/...`: a API v1 foi removida na v6 (routes_api.php). */
+    public function removida()
+    {
+        show_404();
+    }
+
     public function index()
     {
         $this->db->db_debug = false;

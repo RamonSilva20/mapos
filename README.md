@@ -119,12 +119,12 @@ A v5 troca a interface, o armazenamento de arquivos e a autenticação, e exige 
 
 Quem está na 5.x atualiza em duas etapas:
 
-1. Atualize primeiro para a **5.3.3**, a última da série 5. Ela traz a trava do atualizador: ao subir de versão principal, a atualização pelo painel exige confirmação. As versões anteriores não têm essa trava.
+1. Atualize primeiro para a última da série 5 (**5.3.4** ou mais nova). Pelo painel, o atualizador oferece a série antes da versão principal. A 5.3.4 só pede a confirmação de versão principal a quem usou a API v1 e deixa os arquivos antigos prontos para a limpeza. Quem pula essa etapa (5.3.3 ou anterior) também chega na v6: a limpeza roda no "Atualizar banco de dados".
 2. Depois siga o guia **[Migração do Map-OS 5.x para a v6](docs/migracao-5x-para-6.md)**: backup, variáveis do `.env`, migration e o que muda para quem usa a API.
 
 A mudança que quebra compatibilidade é a **API v1 (`/api/v1`) removida**, substituída pela API v2 (`/api/v2`). O aplicativo oficial do Map-OS já tem versão para a API v2; integrações próprias precisam ser migradas antes da atualização.
 
-Pelo painel (Configurações > Atualizar), a atualização para a 6.x só segue depois de marcar a confirmação "Li o guia de migração, fiz o backup e quero atualizar para a…".
+Entre trocar os arquivos e rodar o "Atualizar banco de dados", o painel mostra a tela de banco desatualizado e a área do cliente mostra "Sistema em atualização": faça as duas coisas em seguida.
 
 ### Atualização (v5 em diante)
 
