@@ -7,7 +7,7 @@ require_once __DIR__ . '/../helpers/cookie_seguro_helper.php';
 /**
  * App current version
  */
-$config['app_version'] = '6.0.0-rc.1';
+$config['app_version'] = '6.0.0-rc.2';
 
 /**
  * Nome do sistema

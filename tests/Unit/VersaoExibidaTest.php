@@ -14,7 +14,7 @@ final class VersaoExibidaTest extends MaposTestCase
         $this->assertSame(1, preg_match("/\\\$config\\['app_version'\\]\\s*=\\s*'([^']+)'/", $codigo, $achado));
 
         $this->assertMatchesRegularExpression('/^6\.\d+\.\d+(-[0-9A-Za-z.]+)?$/', $achado[1]);
-        $this->assertTrue(version_compare($achado[1], '5.3.3', '>'), 'A v6 não pode ser vista como mais antiga que a última 5.x.');
+        $this->assertTrue(version_compare($achado[1], '5.3.4', '>'), 'A v6 não pode ser vista como mais antiga que a última 5.x.');
         $this->assertTrue(version_compare($achado[1], '4.55.2', '>'), 'A v6 não pode ser vista como mais antiga que a última 4.x.');
     }
 }
