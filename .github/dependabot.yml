@@ -103,6 +103,16 @@ updates:
       - 'build'
     commit-message:
       prefix: 'build'
+    # FullCalendar 7 tem outro formato de pacote e API (o index.global.min.js
+    # que o scripts/build-vendor.mjs copia não existe mais), e o painel usa a
+    # 6 (AGENTS.md). Subir de major é uma migração, não um bump: o PR #3091
+    # trouxe a 7 junto com o grupo e quebrou o "Build de CSS". Patch e minor
+    # da 6 seguem entrando.
+    ignore:
+      - dependency-name: 'fullcalendar'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@fullcalendar/core'
+        update-types: ['version-update:semver-major']
     groups:
       build-tools:
         dependency-type: 'development'
