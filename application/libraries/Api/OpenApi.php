@@ -63,7 +63,12 @@ final class OpenApi
 
         $grupos = [];
         foreach (self::GRUPOS as $grupo => $nomes) {
-            $presentes = array_values(array_filter($nomes, static fn (string $t): bool => isset($usadas[$t])));
+            $presentes = [];
+            foreach ($nomes as $nome) {
+                if (isset($usadas[$nome])) {
+                    $presentes[] = $nome;
+                }
+            }
             if ($presentes !== []) {
                 $grupos[] = ['name' => $grupo, 'tags' => $presentes];
             }
