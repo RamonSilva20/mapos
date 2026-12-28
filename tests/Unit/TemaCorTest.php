@@ -255,7 +255,9 @@ final class TemaCorTest extends MaposTestCase
 
     private function migration()
     {
-        $migration = new Migration_add_tema_cor();
+        $migration = new class() extends Migration_add_tema_cor {
+            public $dbforge;
+        };
         $migration->db = $this->db;
         $migration->dbforge = new class($this->db) {
             public function __construct(private $db)
