@@ -37,7 +37,9 @@ if (! function_exists('senhaConfere')) {
     function senhaConfere(string $senha, ?string $hash): bool
     {
         if ($hash === null || $hash === '') {
-            password_verify($senha, '$2y$12$as5wptyRExe36.CMu5o7vODVOzM1KVZ.PLep3qTOd6G.AFhrLAu5u');
+            // O resultado não interessa: a verificação só gasta o mesmo tempo de uma conta com hash.
+            $descartado = password_verify($senha, '$2y$12$as5wptyRExe36.CMu5o7vODVOzM1KVZ.PLep3qTOd6G.AFhrLAu5u');
+            unset($descartado);
 
             return false;
         }

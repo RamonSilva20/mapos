@@ -498,23 +498,24 @@ class Os extends MY_Controller
         if (strlen($cnpj) !== 14 || preg_match('/^(\d)\1+$/', $cnpj)) {
             return false;
         }
+        $digitos = array_map('intval', str_split($cnpj));
         $soma1 = 0;
         for ($i = 0, $pos = 5; $i < 12; $i++, $pos--) {
             $pos = ($pos < 2) ? 9 : $pos;
-            $soma1 += $cnpj[$i] * $pos;
+            $soma1 += $digitos[$i] * $pos;
         }
         $dv1 = ($soma1 % 11 < 2) ? 0 : 11 - ($soma1 % 11);
-        if ($dv1 != $cnpj[12]) {
+        if ($dv1 !== $digitos[12]) {
             return false;
         }
         $soma2 = 0;
         for ($i = 0, $pos = 6; $i < 13; $i++, $pos--) {
             $pos = ($pos < 2) ? 9 : $pos;
-            $soma2 += $cnpj[$i] * $pos;
+            $soma2 += $digitos[$i] * $pos;
         }
         $dv2 = ($soma2 % 11 < 2) ? 0 : 11 - ($soma2 % 11);
 
-        return $dv2 == $cnpj[13];
+        return $dv2 === $digitos[13];
     }
 
     public function formatarChave($chave)
