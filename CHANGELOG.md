@@ -6,6 +6,19 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-28
+
+Primeira versão estável da v6: API reescrita do zero (`/api/v2`, com documentação em `/api/docs`), status da OS configuráveis (Configurações > Status da OS) e aplicativo instalável (PWA). O que quebra compatibilidade: a **API v1 foi removida** e `os.status` virou `os.status_id` no banco. Os detalhes estão nas seções da [rc.1](#600-rc1---2026-12-01) e da [rc.2](#600-rc2---2026-12-15).
+
+Quem está na 5.x deve atualizar antes para a última versão da série 5 e seguir o [guia 5.x → v6](docs/migracao-5x-para-6.md); teste numa cópia antes de usar em produção. Sem migration nem variável nova no `.env` em relação à rc.2.
+
+### Fixed
+- Dependências: `guzzlehttp/guzzle` 7.19.1, `guzzlehttp/psr7` 2.13.8 e `setasign/fpdi` 2.6.12, por advisories de segurança. #3108
+- Build: `css-select`, `css-what` e `domutils` (usados só pelo `svgo`, na geração dos adesivos) fixados em versões sem alertas do `npm audit`.
+
+### Changed
+- Dependências atualizadas: `firebase/php-jwt` 7.3.1, FullCalendar 6.1.22, Chart.js 4.6.3, Scalar 1.89.0 e Lucide 1.94.0. #3108
+
 ## [6.0.0-rc.2] - 2026-12-15
 
 **Pré-release** da v6: só aparece no atualizador do painel com `UPDATER_PRERELEASES=true`. Corrige a atualização da 5.x para a v6 e traz dependências com os avisos de segurança resolvidos. Quem está na 5.x deve atualizar antes para a **5.3.4**; siga o [guia 5.x → v6](docs/migracao-5x-para-6.md). Sem migration nova em relação à rc.1 e sem variável nova no `.env`.
