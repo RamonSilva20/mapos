@@ -6,6 +6,13 @@ e [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.3.5] - 2026-12-28
+
+Correções de segurança nas dependências, para quem continua na 5.x. Sem migration e sem variável nova no `.env`.
+
+### Security
+- Dependências: `guzzlehttp/guzzle` 7.19.1, `guzzlehttp/psr7` 2.13.8, `setasign/fpdi` 2.6.12 e `vlucas/phpdotenv` 5.8.1, por advisories de segurança.
+
 ## [5.3.4] - 2026-12-15
 
 Prepara a 5.x para a chegada da v6. Sem migration e sem variável nova no `.env`.
