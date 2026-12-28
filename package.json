@@ -29,9 +29,9 @@
     "@fontsource/space-grotesk": "5.3.1",
     "@fullcalendar/core": "6.1.22",
     "@scalar/api-reference": "1.89.0",
-    "chart.js": "4.6.3",
+    "chart.js": "4.6.4",
     "fullcalendar": "6.1.22",
-    "lucide-static": "1.94.0"
+    "lucide-static": "1.96.0"
   },
   "overrides": {
     "@parcel/watcher": "2.6.0",
