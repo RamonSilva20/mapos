@@ -167,6 +167,13 @@ if (! function_exists('printSafeHtml')) {
 
         if (! isset($purifiers[$chave])) {
             $config = HTMLPurifier_Config::createDefault();
+            // O vendor pode ser somente leitura. Sem cache, a filtragem continua ativa.
+            $cache = APPPATH . 'cache/htmlpurifier';
+            if ((is_dir($cache) || @mkdir($cache, 0700) || is_dir($cache)) && is_writable($cache)) {
+                $config->set('Cache.SerializerPath', $cache);
+            } else {
+                $config->set('Cache.DefinitionImpl', null);
+            }
             $config->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true, 'tel' => true]);
             if ($semRecursosExternos) {
                 $config->set('URI.DisableExternalResources', true);

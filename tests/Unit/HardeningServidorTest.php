@@ -79,6 +79,32 @@ final class HardeningServidorTest extends MaposTestCase
         }
     }
 
+    public function testPurificadorUsaCacheDaAplicacaoEFuncionaSemEle(): void
+    {
+        // Processo novo para isolar APPPATH e as instâncias estáticas de printSafeHtml().
+        $script = $this->pasta . '/purificar.php';
+        file_put_contents($script, <<<'PHP'
+            <?php
+            define('APPPATH', __DIR__ . '/');
+            require $argv[1] . 'vendor/autoload.php';
+            require $argv[1] . 'helpers/general_helper.php';
+            echo printSafeHtml('<b>OS</b><script>x</script>');
+            PHP);
+        $comando = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' ' . escapeshellarg(APPPATH) . ' 2>&1';
+
+        mkdir($this->pasta . '/cache');
+        exec($comando, $saida, $codigo);
+        $this->assertSame(0, $codigo);
+        $this->assertSame(['<b>OS</b>'], $saida);
+        $this->assertNotEmpty(glob($this->pasta . '/cache/htmlpurifier/HTML/*.ser'));
+
+        $this->removerPasta($this->pasta . '/cache/htmlpurifier');
+        touch($this->pasta . '/cache/htmlpurifier');
+        exec($comando, $semCache, $codigo);
+        $this->assertSame(0, $codigo);
+        $this->assertSame(['<b>OS</b>'], $semCache);
+    }
+
     public function testRelatorioRemoveRecursosExternos(): void
     {
         $html = '<p>Texto</p><img src="https://atacante.example/p.png" alt="x"><img src="/assets/img/logo.png" alt="y">'
