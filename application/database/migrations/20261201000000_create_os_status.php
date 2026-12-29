@@ -34,6 +34,8 @@ class Migration_create_os_status extends CI_Migration
 
     private const SEM_STATUS = 'Sem status';
 
+    private string $formatoNome = '%s';
+
     public function up()
     {
         $this->criarTabela();
@@ -117,10 +119,22 @@ class Migration_create_os_status extends CI_Migration
             KEY os_status_etapa (etapa)
         ) ENGINE=InnoDB {$charset}");
 
-        $existe = (int) $this->db->query('SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', ['os_status'])->row('n');
-        if ($existe === 0) {
+        // Em uma retomada, os_status pode já existir com outra collation.
+        $nome = $this->db->query(
+            'SELECT CHARACTER_SET_NAME AS charset, COLLATION_NAME AS colacao FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+            ['os_status', 'nome']
+        )->row();
+        if ($nome === null) {
             throw new RuntimeException('Não foi possível criar a tabela os_status; veja o log da aplicação.');
         }
+        $this->formatoNome = "CONVERT(%s USING {$nome->charset}) COLLATE {$nome->colacao}";
+    }
+
+    /** O histórico e até os.status podem ter collation diferente da tabela os. */
+    private function nomeLegado(string $coluna): string
+    {
+        return sprintf($this->formatoNome, $coluna);
     }
 
     private function semear(): void
@@ -198,9 +212,10 @@ class Migration_create_os_status extends CI_Migration
         foreach ($fontes as [$tabela, $coluna]) {
             // status_anterior nulo é o registro de criação da OS, não um status.
             $semNulos = $coluna === 'status_anterior' ? " AND t.{$coluna} IS NOT NULL AND TRIM(t.{$coluna}) <> ''" : '';
+            $legado = $this->nomeLegado("t.{$coluna}");
             $nomes = $this->db->query(
-                "SELECT DISTINCT {$coluna} AS nome FROM {$tabela} t
-                 WHERE NOT EXISTS (SELECT 1 FROM os_status s WHERE s.nome = t.{$coluna}){$semNulos}"
+                "SELECT DISTINCT {$legado} AS nome FROM {$tabela} t
+                 WHERE NOT EXISTS (SELECT 1 FROM os_status s WHERE s.nome = {$legado}){$semNulos}"
             )->result();
 
             foreach ($nomes as $linha) {
@@ -229,7 +244,8 @@ class Migration_create_os_status extends CI_Migration
         }
 
         if ($this->db->field_exists('status', 'os')) {
-            $this->db->query('UPDATE os SET status_id = (SELECT s.id FROM os_status s WHERE s.nome = os.status) WHERE status_id IS NULL');
+            $legado = $this->nomeLegado('os.status');
+            $this->db->query("UPDATE os SET status_id = (SELECT s.id FROM os_status s WHERE s.nome = {$legado}) WHERE status_id IS NULL");
             $semStatus = $this->idSemStatus();
             if ($semStatus !== null) {
                 $this->db->query("UPDATE os SET status_id = ? WHERE status_id IS NULL AND (status IS NULL OR TRIM(status) = '')", [$semStatus]);
@@ -272,7 +288,8 @@ class Migration_create_os_status extends CI_Migration
             if (! $this->db->field_exists($coluna, 'os_historico')) {
                 continue;
             }
-            $this->db->query("UPDATE os_historico SET {$coluna}_id = (SELECT s.id FROM os_status s WHERE s.nome = os_historico.{$coluna}) WHERE {$coluna}_id IS NULL AND {$coluna} IS NOT NULL AND TRIM({$coluna}) <> ''");
+            $legado = $this->nomeLegado("os_historico.{$coluna}");
+            $this->db->query("UPDATE os_historico SET {$coluna}_id = (SELECT s.id FROM os_status s WHERE s.nome = {$legado}) WHERE {$coluna}_id IS NULL AND {$coluna} IS NOT NULL AND TRIM({$coluna}) <> ''");
         }
         if ($this->db->field_exists('status_novo', 'os_historico') && $semStatus !== null) {
             $this->db->query("UPDATE os_historico SET status_novo_id = ? WHERE status_novo_id IS NULL AND (status_novo IS NULL OR TRIM(status_novo) = '')", [$semStatus]);
